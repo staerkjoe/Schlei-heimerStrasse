@@ -4,8 +4,8 @@
   "description": "Smarte WG-Kasse & Kassenbon-Scanner mit KI für Mitbewohner",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0B0F17",
-  "theme_color": "#0B0F17",
+  "background_color": "#090D14",
+  "theme_color": "#090D14",
   "orientation": "portrait-primary",
   "icons": [
     {

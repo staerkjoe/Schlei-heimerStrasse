@@ -62,12 +62,15 @@ function getCategoryEmoji(category) {
   }
 }
 
+let toastTimer = null;
+
 function showToast(message) {
   const toast = document.getElementById('toast');
   if (!toast) return;
   toast.textContent = message;
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2800);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
 }
 
 function escapeHtml(str) {

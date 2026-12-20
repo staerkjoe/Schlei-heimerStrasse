@@ -37,6 +37,17 @@ function initAppListeners() {
     });
   });
 
+  document.addEventListener('click', event => {
+    if (event.target.classList && event.target.classList.contains('modal-overlay')) {
+      event.target.classList.remove('open');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const open = document.querySelectorAll('.modal-overlay.open');
+    if (open.length) open[open.length - 1].classList.remove('open');
+  });
+
   const activeUserBadge = document.getElementById('activeUserBadge');
   if (activeUserBadge) {
     activeUserBadge.addEventListener('click', toggleActiveUser);
@@ -68,53 +79,25 @@ function toggleActiveUser() {
   showToast(`Aktiver Nutzer gewechselt zu: ${nextUser}`);
 }
 
+function setUserOptions(select, userA, userB, selected) {
+  if (!select) return;
+  select.innerHTML = '';
+  [userA, userB].forEach(name => select.add(new Option(name, name)));
+  if (selected !== undefined) select.value = selected;
+}
+
 function updateUserSelectors() {
   const userA = appState.config.userA || 'Johannes';
-  const userB = appState.config.userB || 'Mitbewohner';
+  const userB = appState.config.userB || 'David';
   const activeUser = appState.config.activeUser || userA;
 
-  // Header Badge
   const badgeName = document.getElementById('activeUserName');
   if (badgeName) badgeName.textContent = activeUser;
 
-  // Manual Payer
-  const manualPayer = document.getElementById('manualPayer');
-  if (manualPayer) {
-    manualPayer.innerHTML = `
-      <option value="${userA}">${userA}</option>
-      <option value="${userB}">${userB}</option>
-    `;
-    manualPayer.value = activeUser;
-  }
-
-  // Review Payer
-  const reviewPayer = document.getElementById('reviewPayer');
-  if (reviewPayer) {
-    reviewPayer.innerHTML = `
-      <option value="${userA}">${userA}</option>
-      <option value="${userB}">${userB}</option>
-    `;
-    reviewPayer.value = activeUser;
-  }
-
-  // Settle Payer
-  const settlePayer = document.getElementById('settlePayer');
-  if (settlePayer) {
-    settlePayer.innerHTML = `
-      <option value="${userA}">${userA}</option>
-      <option value="${userB}">${userB}</option>
-    `;
-  }
-
-  // Settings active user
-  const settingActiveUser = document.getElementById('settingActiveUser');
-  if (settingActiveUser) {
-    settingActiveUser.innerHTML = `
-      <option value="${userA}">${userA}</option>
-      <option value="${userB}">${userB}</option>
-    `;
-    settingActiveUser.value = activeUser;
-  }
+  setUserOptions(document.getElementById('manualPayer'), userA, userB, activeUser);
+  setUserOptions(document.getElementById('reviewPayer'), userA, userB, activeUser);
+  setUserOptions(document.getElementById('settlePayer'), userA, userB);
+  setUserOptions(document.getElementById('settingActiveUser'), userA, userB, activeUser);
 
   // Analytics Labels
   const userALabel = document.getElementById('statUserALabel');
