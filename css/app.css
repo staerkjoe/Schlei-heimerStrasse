@@ -9,15 +9,12 @@
   --bg-surface-elevated: #1B2434;
   --bg-surface-glass: rgba(18, 24, 36, 0.85);
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(59, 130, 246, 0.4);
 
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
   --text-muted: #64748B;
 
   --accent-blue: #3B82F6;
-  --accent-blue-hover: #2563EB;
-  --accent-blue-glow: rgba(59, 130, 246, 0.25);
   
   --accent-green: #10B981;
   --accent-green-bg: rgba(16, 185, 129, 0.15);
@@ -26,12 +23,8 @@
   --accent-rose-bg: rgba(244, 63, 94, 0.15);
 
   --accent-amber: #F59E0B;
-  --accent-amber-bg: rgba(245, 158, 11, 0.15);
 
-  --accent-purple: #8B5CF6;
-  --accent-purple-bg: rgba(139, 92, 246, 0.15);
 
-  --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-full: 9999px;
@@ -41,7 +34,6 @@
   --header-height: 58px;
   --nav-height: 64px;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
@@ -71,6 +63,11 @@ body {
   padding-top: calc(var(--safe-top) + var(--header-height));
   padding-bottom: calc(var(--safe-bottom) + var(--nav-height) + 16px);
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body:has(.modal-overlay.open) {
+  overflow: hidden;
 }
 
 /* Scrollbar */
@@ -512,8 +509,8 @@ body {
 .segment-btn {
   flex: 1;
   text-align: center;
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 8px 4px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
   border: none;
@@ -643,7 +640,7 @@ body {
   border-radius: var(--radius-md);
   padding: 12px 14px;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 16px;
   font-family: inherit;
   outline: none;
   transition: border-color 0.2s ease;
@@ -813,7 +810,7 @@ body {
   border-radius: var(--radius-full);
   padding: 10px 16px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 .chat-send-btn {
@@ -850,7 +847,7 @@ body {
   border-radius: var(--radius-full);
   padding: 12px 14px 12px 38px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 
@@ -1122,12 +1119,15 @@ body {
   align-items: flex-end;
   justify-content: center;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s ease, visibility 0s linear 0.3s;
 }
 .modal-overlay.open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: opacity 0.25s ease;
 }
 
 .modal-sheet {
@@ -1138,6 +1138,7 @@ body {
   width: 100%;
   max-width: 600px;
   max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-lg);

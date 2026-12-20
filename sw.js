@@ -1,37 +1,33 @@
-/**
- * WG-Kasse Schleißheimer Straße - Service Worker
- * Ermöglicht schnelles Laden und Offline-PWA-Support
- */
-
-const CACHE_NAME = 'wg-kasse-v5';
+const CACHE_NAME = 'wg-kasse-v6';
+const CHART_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './css/app.css',
-  './js/core/util.js',
-  './js/core/state.js',
-  './js/core/backend.js',
-  './js/split.js',
-  './js/saldo.js',
-  './js/capture.js',
-  './js/review.js',
-  './js/analyse.js',
-  './js/pantry.js',
-  './js/settings.js',
-  './js/app.js',
+  './css/app.css?v=5',
+  './js/core/util.js?v=5',
+  './js/core/state.js?v=5',
+  './js/core/backend.js?v=5',
+  './js/split.js?v=5',
+  './js/saldo.js?v=5',
+  './js/capture.js?v=5',
+  './js/review.js?v=5',
+  './js/analyse.js?v=5',
+  './js/pantry.js?v=5',
+  './js/settings.js?v=5',
+  './js/app.js?v=5',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
-  './icons/favicon-32.png',
-  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+  './icons/favicon-32.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(ASSETS_TO_CACHE);
+    caches.open(CACHE_NAME).then(async cache => {
+      await cache.addAll(ASSETS_TO_CACHE);
+      await cache.add(CHART_URL).catch(() => {});
     }).then(() => self.skipWaiting())
   );
 });
@@ -46,29 +42,40 @@ self.addEventListener('activate', event => {
   );
 });
 
+async function networkFirst(request) {
+  try {
+    const response = await fetch(request);
+    if (response && response.status === 200) {
+      const cache = await caches.open(CACHE_NAME);
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch (err) {
+    const cached = await caches.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    const shell = await caches.match('./index.html');
+    if (shell) return shell;
+    throw err;
+  }
+}
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.status === 200) {
+    const cache = await caches.open(CACHE_NAME);
+    cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener('fetch', event => {
-  // Nicht für Google Apps Script POST Requests cachen
-  if (event.request.method !== 'GET') {
-    return;
-  }
+  const request = event.request;
+  if (request.method !== 'GET') return;
 
-  // Für Apps Script URLs immer direkt ins Netz
-  if (event.request.url.includes('script.google.com') || event.request.url.includes('script.googleusercontent.com')) {
-    return;
-  }
+  const url = request.url;
+  if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) return;
 
-  event.respondWith(
-    caches.match(event.request).then(cachedResponse => {
-      if (cachedResponse) {
-        // Cache First, dann im Hintergrund aktualisieren falls möglich
-        fetch(event.request).then(networkResponse => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, networkResponse));
-          }
-        }).catch(() => {/* offline */});
-        return cachedResponse;
-      }
-      return fetch(event.request);
-    })
-  );
+  event.respondWith(request.mode === 'navigate' ? networkFirst(request) : cacheFirst(request));
 });

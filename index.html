@@ -5,7 +5,7 @@
   <title>WG-Kasse Schleißheimer Straße</title>
   
   <!-- Mobile & PWA Viewport -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#090D14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/app.css?v=5">
   <style>.split-parts .btn-icon:disabled { opacity: 0.35; cursor: default; }</style>
 
   <!-- Chart.js for Statistics -->
@@ -44,7 +44,7 @@
         <span>👤</span>
         <span id="activeUserName">Johannes</span>
       </button>
-      <button class="btn-icon" id="openSettingsBtn" title="Einstellungen">⚙️</button>
+      <button class="btn-icon" id="openSettingsBtn" aria-label="Einstellungen" title="Einstellungen">⚙️</button>
     </div>
   </header>
 
@@ -138,7 +138,7 @@
 
         <div class="preview-container" id="previewContainer" style="display: none;">
           <img id="receiptPreviewImg" class="preview-img" alt="Bon Vorschau">
-          <button class="btn-remove-preview" id="btnRemovePreview" title="Entfernen">✕</button>
+          <button class="btn-remove-preview" id="btnRemovePreview" aria-label="Bild entfernen" title="Entfernen">✕</button>
           <div class="preview-badge" id="compressionBadge">Komprimiert: ~250 KB</div>
         </div>
 
@@ -180,7 +180,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label class="form-label" for="manualAmount">Betrag (€)</label>
-            <input type="number" step="0.01" class="input-text" id="manualAmount" placeholder="0.00">
+            <input type="number" inputmode="decimal" step="0.01" class="input-text" id="manualAmount" placeholder="0.00">
           </div>
           <div class="form-group">
             <label class="form-label" for="manualDate">Datum</label>
@@ -318,8 +318,8 @@
         </div>
 
         <div class="chat-input-row">
-          <input type="text" class="chat-input" id="chatInput" placeholder="Frage an die WG-Kasse stellen...">
-          <button class="chat-send-btn" id="btnSendChat" title="Senden">➤</button>
+          <input type="text" class="chat-input" id="chatInput" aria-label="Frage an die WG-Kasse" placeholder="Frage an die WG-Kasse stellen...">
+          <button class="chat-send-btn" id="btnSendChat" aria-label="Frage senden" title="Senden">➤</button>
         </div>
       </div>
 
@@ -331,13 +331,13 @@
     <section class="tab-view" id="tab-zuletzt">
       
       <div style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 14px; font-size: 12px; color: #BFDBFE;">
-        💡 <strong>WG-Pantry:</strong> Zeigt ausschließlich langlebige Vorräte & Grundausstattung – ohne flüchtige Kochzutaten (wie Kürbis, Fleisch etc.) und ohne Preise.
+        💡 <strong>WG-Pantry:</strong> Zeigt ausschließlich langlebige Vorräte & Grundausstattung – ohne flüchtige Kochzutaten (wie Kürbis, Fleisch etc.). Preise und Kaufhistorie siehst du pro Artikel.
       </div>
 
       <!-- Search Input -->
       <div class="search-bar-wrap">
         <span class="search-icon">🔍</span>
-        <input type="text" class="search-input" id="itemSearchInput" placeholder="Pantry durchsuchen (z. B. Senf, Backpapier, Olivenöl)...">
+        <input type="text" class="search-input" id="itemSearchInput" aria-label="Pantry durchsuchen" placeholder="Pantry durchsuchen (z. B. Senf, Backpapier, Olivenöl)...">
       </div>
 
       <!-- Quick Filter Chips for WG Basics Categories -->
@@ -400,12 +400,12 @@
   <!-- ==========================================
        MODAL 1: INTERACTIVE REVIEW-EDITOR
        ========================================== -->
-  <div class="modal-overlay" id="reviewModal">
+  <div class="modal-overlay" role="dialog" aria-modal="true" id="reviewModal">
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div class="sheet-title">🧾 Beleg überprüfen & speichern</div>
-        <button class="btn-icon" id="btnCloseReview">✕</button>
+        <button class="btn-icon" id="btnCloseReview" aria-label="Schließen">✕</button>
       </div>
       <div class="sheet-body">
         <div class="form-group">
@@ -416,7 +416,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label class="form-label" for="reviewTotal">Gesamtbetrag (€)</label>
-            <input type="number" step="0.01" class="input-text" id="reviewTotal">
+            <input type="number" inputmode="decimal" step="0.01" class="input-text" id="reviewTotal">
           </div>
           <div class="form-group">
             <label class="form-label" for="reviewDate">Datum</label>
@@ -498,12 +498,12 @@
   <!-- ==========================================
        MODAL 2: SETTLE UP (SCHULDEN BEGLEICHEN)
        ========================================== -->
-  <div class="modal-overlay" id="settleModal">
+  <div class="modal-overlay" role="dialog" aria-modal="true" id="settleModal">
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div class="sheet-title">🤝 Schulden begleichen</div>
-        <button class="btn-icon" id="btnCloseSettle">✕</button>
+        <button class="btn-icon" id="btnCloseSettle" aria-label="Schließen">✕</button>
       </div>
       <div class="sheet-body">
         <div style="background: var(--accent-green-bg); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px; text-align: center;">
@@ -518,7 +518,7 @@
 
         <div class="form-group">
           <label class="form-label" for="settleAmount">Ausgleichsbetrag (€)</label>
-          <input type="number" step="0.01" class="input-text" id="settleAmount">
+          <input type="number" inputmode="decimal" step="0.01" class="input-text" id="settleAmount">
         </div>
 
         <div class="form-group">
@@ -541,12 +541,12 @@
   <!-- ==========================================
        MODAL 3: TRANSACTION DETAIL & DELETE
        ========================================== -->
-  <div class="modal-overlay" id="detailModal">
+  <div class="modal-overlay" role="dialog" aria-modal="true" id="detailModal">
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div class="sheet-title" id="detailTitle">Transaktionsdetails</div>
-        <button class="btn-icon" id="btnCloseDetail">✕</button>
+        <button class="btn-icon" id="btnCloseDetail" aria-label="Schließen">✕</button>
       </div>
       <div class="sheet-body" id="detailBody">
         <!-- Rendered dynamically -->
@@ -563,12 +563,12 @@
   <!-- ==========================================
        MODAL 4: SETTINGS & SETUP FLOW
        ========================================== -->
-  <div class="modal-overlay" id="settingsModal">
+  <div class="modal-overlay" role="dialog" aria-modal="true" id="settingsModal">
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div class="sheet-title">⚙️ Einstellungen & Setup</div>
-        <button class="btn-icon" id="btnCloseSettings">✕</button>
+        <button class="btn-icon" id="btnCloseSettings" aria-label="Schließen">✕</button>
       </div>
       <div class="sheet-body">
         
@@ -624,7 +624,7 @@
   <!-- ==========================================
        MODAL 5: PANTRY ARTIKEL-DRILLDOWN & HISTORIE
        ========================================== -->
-  <div class="modal-overlay" id="pantryDetailModal">
+  <div class="modal-overlay" role="dialog" aria-modal="true" id="pantryDetailModal">
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
@@ -632,7 +632,7 @@
           <span id="pantryModalIcon" style="font-size: 20px;">🫒</span>
           <span class="sheet-title" id="pantryModalTitle">Artikel-Details</span>
         </div>
-        <button class="btn-icon" id="btnClosePantryDetail">✕</button>
+        <button class="btn-icon" id="btnClosePantryDetail" aria-label="Schließen">✕</button>
       </div>
       <div class="sheet-body" id="pantryModalBody">
         <!-- Rendered dynamically -->
@@ -647,17 +647,17 @@
   <div class="toast" id="toast"></div>
 
   <!-- Main JavaScript Application -->
-  <script defer src="js/core/util.js?v=4"></script>
-  <script defer src="js/core/state.js?v=4"></script>
-  <script defer src="js/core/backend.js?v=4"></script>
-  <script defer src="js/split.js?v=4"></script>
-  <script defer src="js/saldo.js?v=4"></script>
-  <script defer src="js/capture.js?v=4"></script>
-  <script defer src="js/review.js?v=4"></script>
-  <script defer src="js/analyse.js?v=4"></script>
-  <script defer src="js/pantry.js?v=4"></script>
-  <script defer src="js/settings.js?v=4"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="js/core/util.js?v=5"></script>
+  <script defer src="js/core/state.js?v=5"></script>
+  <script defer src="js/core/backend.js?v=5"></script>
+  <script defer src="js/split.js?v=5"></script>
+  <script defer src="js/saldo.js?v=5"></script>
+  <script defer src="js/capture.js?v=5"></script>
+  <script defer src="js/review.js?v=5"></script>
+  <script defer src="js/analyse.js?v=5"></script>
+  <script defer src="js/pantry.js?v=5"></script>
+  <script defer src="js/settings.js?v=5"></script>
+  <script defer src="js/app.js?v=5"></script>
 
   <!-- PWA Service Worker Registration -->
   <script>
