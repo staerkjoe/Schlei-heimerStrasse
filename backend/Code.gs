@@ -104,10 +104,12 @@ function initDatabase() {
     itemsSheet = ss.insertSheet(SHEET_NAMES.ITEMS);
     const headers = [
       'ID', 'TransaktionsID', 'Artikelname', 'Menge',
-      'Preis', 'Zuweisung', 'Kategorie', 'Datum', 'Zahler', 'Laden'
+      'Preis', 'Zuweisung', 'Kategorie', 'Datum', 'Zahler', 'Laden', 'PantryKategorie'
     ];
     itemsSheet.appendRow(headers);
     formatHeaderRow(itemsSheet, headers.length);
+  } else if (!itemsSheet.getRange(1, 11).getValue()) {
+    itemsSheet.getRange(1, 11).setValue('PantryKategorie');
   }
 
   // 3. Config Sheet
@@ -172,9 +174,11 @@ function handleInit(payload) {
 
   const items = [];
   if (itemsSheet && itemsSheet.getLastRow() > 1) {
-    const data = itemsSheet.getRange(2, 1, itemsSheet.getLastRow() - 1, 10).getValues();
+    const data = itemsSheet.getRange(2, 1, itemsSheet.getLastRow() - 1, 11).getValues();
     data.forEach(row => {
       if (row[0]) {
+        const pantryRaw = String(row[10] || '');
+        const pantryCategory = pantryRaw === 'KEINE' ? null : (pantryRaw || undefined);
         items.push({
           id: String(row[0]),
           transactionId: String(row[1]),
@@ -185,7 +189,8 @@ function handleInit(payload) {
           category: String(row[6] || 'Sonstiges'),
           date: formatDateString(row[7]),
           paidBy: String(row[8]),
-          store: String(row[9] || '')
+          store: String(row[9] || ''),
+          pantryCategory: pantryCategory
         });
       }
     });
@@ -444,7 +449,8 @@ function handleSaveTransaction(payload) {
         item.category || t.category || 'Sonstiges',
         date,
         t.paidBy,
-        t.description || ''
+        t.description || '',
+        item.pantryCategory === null ? 'KEINE' : (item.pantryCategory || '')
       ]);
     });
   }

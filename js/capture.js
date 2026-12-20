@@ -111,7 +111,6 @@ async function analyzeReceiptImage() {
       result = res.data;
     }
 
-    removeImagePreview();
     openReviewModal(result);
 
   } catch (err) {
@@ -284,11 +283,17 @@ function initCaptureListeners() {
   const dropZone = document.getElementById('dropZone');
 
   if (btnTriggerCamera && cameraInput) {
-    btnTriggerCamera.addEventListener('click', () => cameraInput.click());
+    btnTriggerCamera.addEventListener('click', e => {
+      e.stopPropagation();
+      cameraInput.click();
+    });
     cameraInput.addEventListener('change', e => handleImageSelected(e.target.files[0]));
   }
   if (btnTriggerGallery && galleryInput) {
-    btnTriggerGallery.addEventListener('click', () => galleryInput.click());
+    btnTriggerGallery.addEventListener('click', e => {
+      e.stopPropagation();
+      galleryInput.click();
+    });
     galleryInput.addEventListener('change', e => handleImageSelected(e.target.files[0]));
   }
   if (dropZone) {
