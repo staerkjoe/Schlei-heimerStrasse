@@ -4,7 +4,7 @@ function openSettingsModal() {
   document.getElementById('settingAppUrl').value = appState.config.scriptUrl || '';
   document.getElementById('settingSecret').value = appState.config.secretToken || '';
   document.getElementById('settingUserA').value = appState.config.userA || 'Johannes';
-  document.getElementById('settingUserB').value = appState.config.userB || 'Mitbewohner';
+  document.getElementById('settingUserB').value = appState.config.userB || 'David';
   document.getElementById('settingDemoToggle').checked = appState.config.isDemo;
 
   updateUserSelectors();
@@ -20,7 +20,7 @@ function handleSaveSettings() {
   const url = document.getElementById('settingAppUrl').value.trim();
   const secret = document.getElementById('settingSecret').value.trim();
   const userA = document.getElementById('settingUserA').value.trim() || 'Johannes';
-  const userB = document.getElementById('settingUserB').value.trim() || 'Mitbewohner';
+  const userB = document.getElementById('settingUserB').value.trim() || 'David';
   const activeUser = document.getElementById('settingActiveUser').value;
   const isDemo = document.getElementById('settingDemoToggle').checked;
 
@@ -94,12 +94,11 @@ async function testConnectionAndSync() {
   setSyncStatus('syncing');
 
   try {
+    await flushQueue();
     const res = await callBackend('init', {});
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
 
-    appState.transactions = res.transactions || [];
-    appState.items = res.items || [];
-    appState.balance = res.balance || calculateBalanceLocally(appState.transactions);
+    applyServerData(res);
     if (res.config) {
       saveConfig({
         userA: res.config.userA || appState.config.userA,
@@ -134,12 +133,11 @@ async function syncWithBackend() {
   }
   try {
     setSyncStatus('syncing');
+    await flushQueue();
     const res = await callBackend('init', {});
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
     if (appState.config.isDemo) return;
-    appState.transactions = res.transactions || [];
-    appState.items = res.items || [];
-    appState.balance = res.balance || calculateBalanceLocally(appState.transactions);
+    applyServerData(res);
     saveCache();
     renderApp();
     setSyncStatus('online');
