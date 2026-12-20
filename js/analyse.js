@@ -54,8 +54,9 @@ function renderAnalytics() {
   consumptionTxs.forEach(t => {
     const amt = Number(t.amount) || 0;
     totalExpenses += amt;
-    if (t.paidBy === userA) paidByUserA += amt;
-    else if (t.paidBy === userB) paidByUserB += amt;
+    const payer = payerKey(t.paidBy);
+    if (payer === 'A') paidByUserA += amt;
+    else if (payer === 'B') paidByUserB += amt;
 
     const cat = t.category || 'Sonstiges';
     categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;

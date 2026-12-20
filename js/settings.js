@@ -34,8 +34,7 @@ function handleSaveSettings() {
   saveConfig({
     scriptUrl: url,
     secretToken: secret,
-    userA: userA,
-    userB: userB,
+    ...renamedUsers(userA, userB),
     activeUser: activeUser,
     isDemo: isDemo
   });
@@ -98,14 +97,13 @@ async function testConnectionAndSync() {
     const res = await callBackend('init', {});
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
 
-    applyServerData(res);
     if (res.config) {
       saveConfig({
-        userA: res.config.userA || appState.config.userA,
-        userB: res.config.userB || appState.config.userB,
+        ...renamedUsers(res.config.userA || appState.config.userA, res.config.userB || appState.config.userB),
         isDemo: false
       });
     }
+    applyServerData(res);
 
     saveCache();
     updateUserSelectors();
@@ -147,8 +145,17 @@ async function syncWithBackend() {
   }
 }
 
+function refreshActiveUserOptions() {
+  const select = document.getElementById('settingActiveUser');
+  const userA = document.getElementById('settingUserA').value.trim() || 'Johannes';
+  const userB = document.getElementById('settingUserB').value.trim() || 'David';
+  setUserOptions(select, userA, userB, select.value || appState.config.activeUser);
+}
+
 function initSettingsListeners() {
   if (appState.config.isDemo) setSyncStatus('demo');
+  document.getElementById('settingUserA').addEventListener('input', refreshActiveUserOptions);
+  document.getElementById('settingUserB').addEventListener('input', refreshActiveUserOptions);
   document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
   document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
   document.getElementById('btnSaveSettings').addEventListener('click', handleSaveSettings);

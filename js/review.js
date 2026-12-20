@@ -42,11 +42,7 @@ function openReviewModal(parsedData) {
   const knownCategory = Array.from(categoryInput.options).some(opt => opt.value === parsedData.category);
   categoryInput.value = knownCategory ? parsedData.category : 'Sonstiges';
 
-  if (parsedData.suggestedPayer && (parsedData.suggestedPayer === appState.config.userA || parsedData.suggestedPayer === appState.config.userB)) {
-    payerInput.value = parsedData.suggestedPayer;
-  } else {
-    payerInput.value = appState.config.activeUser;
-  }
+  payerInput.value = payerKey(parsedData.suggestedPayer) || appState.config.activeUser;
 
   applySplitMethod(reviewSplitEditor, normalizeSuggestedSplit(parsedData.suggestedSplit, parsedData.customParts));
 

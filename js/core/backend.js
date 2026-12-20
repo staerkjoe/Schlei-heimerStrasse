@@ -116,8 +116,8 @@ function mergePending(serverTransactions, serverItems) {
 
 function applyServerData(res) {
   const merged = mergePending(res.transactions || [], res.items || []);
-  appState.transactions = merged.transactions;
-  appState.items = merged.items;
+  appState.transactions = merged.transactions.map(withPayerKey);
+  appState.items = merged.items.map(withPayerKey);
   appState.balance = calculateBalanceLocally(appState.transactions);
 }
 

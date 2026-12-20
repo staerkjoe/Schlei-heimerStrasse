@@ -166,12 +166,11 @@ function parseMockText(text) {
   // Simples intelligentes Mock-Parsing für Demo-Zwecke
   const amountMatch = text.match(/(\d+[\.,]?\d*)\s*€/i) || text.match(/(\d+[\.,]\d{2})/);
   const amount = amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : 25.00;
-  const userA = appState.config.userA;
-  const userB = appState.config.userB;
+  const mentions = name => text.toLowerCase().includes(name.toLowerCase());
 
   let payer = appState.config.activeUser;
-  if (text.toLowerCase().includes(userA.toLowerCase())) payer = userA;
-  if (text.toLowerCase().includes(userB.toLowerCase())) payer = userB;
+  if (mentions(appState.config.userA)) payer = 'A';
+  if (mentions(appState.config.userB)) payer = 'B';
 
   let category = 'Sonstiges';
   if (/thai|restaurant|ramen|pizza|café|döner|burger/i.test(text)) category = 'Restaurant/Café';

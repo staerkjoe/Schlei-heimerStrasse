@@ -71,28 +71,28 @@ function switchTab(tabId) {
 }
 
 function toggleActiveUser() {
-  const nextUser = appState.config.activeUser === appState.config.userA ? appState.config.userB : appState.config.userA;
-  appState.config.activeUser = nextUser;
+  const nextUser = otherKey(appState.config.activeUser);
   saveConfig({ activeUser: nextUser });
   updateUserSelectors();
   renderSaldo();
-  showToast(`Aktiver Nutzer gewechselt zu: ${nextUser}`);
+  showToast(`Aktiver Nutzer gewechselt zu: ${userName(nextUser)}`);
 }
 
 function setUserOptions(select, userA, userB, selected) {
   if (!select) return;
   select.innerHTML = '';
-  [userA, userB].forEach(name => select.add(new Option(name, name)));
+  select.add(new Option(userA, 'A'));
+  select.add(new Option(userB, 'B'));
   if (selected !== undefined) select.value = selected;
 }
 
 function updateUserSelectors() {
   const userA = appState.config.userA || 'Johannes';
   const userB = appState.config.userB || 'David';
-  const activeUser = appState.config.activeUser || userA;
+  const activeUser = appState.config.activeUser;
 
   const badgeName = document.getElementById('activeUserName');
-  if (badgeName) badgeName.textContent = activeUser;
+  if (badgeName) badgeName.textContent = userName(activeUser);
 
   setUserOptions(document.getElementById('manualPayer'), userA, userB, activeUser);
   setUserOptions(document.getElementById('reviewPayer'), userA, userB, activeUser);

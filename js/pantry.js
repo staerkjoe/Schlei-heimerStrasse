@@ -189,7 +189,7 @@ function renderPantry() {
           <div class="pantry-right-text">
             <div class="pantry-time-ago">${timeAgoStr}</div>
             <div class="pantry-meta">am ${datePretty}</div>
-            <div class="pantry-meta">von <strong>${escapeHtml(it.paidBy || 'WG')}</strong></div>
+            <div class="pantry-meta">von <strong>${escapeHtml(userName(it.paidBy) || 'WG')}</strong></div>
           </div>
           <span class="pantry-chevron">›</span>
         </div>
@@ -245,7 +245,7 @@ window.openPantryDetailModal = (normKey) => {
     totalSpent += pr;
     if (pr > 0 && pr < minPrice) minPrice = pr;
     if (pr > maxPrice) maxPrice = pr;
-    const b = p.paidBy || 'WG';
+    const b = userName(p.paidBy) || 'WG';
     buyerCounts[b] = (buyerCounts[b] || 0) + 1;
   });
 
@@ -313,7 +313,7 @@ window.openPantryDetailModal = (normKey) => {
             </div>
             <div class="pantry-history-right">
               <div class="pantry-history-price">${formatEuro(p.price)}</div>
-              <div class="pantry-history-payer">von ${escapeHtml(p.paidBy || 'WG')}</div>
+              <div class="pantry-history-payer">von ${escapeHtml(userName(p.paidBy) || 'WG')}</div>
             </div>
           </div>
         `;
