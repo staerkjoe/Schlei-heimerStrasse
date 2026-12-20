@@ -24,7 +24,7 @@ function makeEl() {
   };
 }
 
-function loadApp(now, { elements = {}, lists = {}, extra = {} } = {}) {
+function loadApp(now, { elements = {}, lists = {} } = {}) {
   const RealDate = Date;
   const FakeDate = class extends RealDate {
     constructor(...args) {
@@ -49,8 +49,7 @@ function loadApp(now, { elements = {}, lists = {}, extra = {} } = {}) {
       querySelectorAll: sel => lists[sel] || [],
       createElement: () => makeEl()
     },
-    window: {},
-    ...extra
+    window: {}
   };
   vm.createContext(sandbox);
   for (const f of ORDER) {
@@ -113,7 +112,7 @@ test('categoryColors: zyklisch, auch bei mehr Kategorien als Farben', () => {
   const colors = app.categoryColors(15);
   assert.equal(colors.length, 15);
   assert.ok(colors.every(c => typeof c === 'string' && c.startsWith('#')));
-  assert.equal(colors[0], colors[app.CATEGORY_COLORS.length]);
+  assert.equal(colors[0], colors[vm.runInContext('CATEGORY_COLORS.length', app)]);
 });
 
 test('Chat: sperrt Eingabe, Button und Chips während der Anfrage', async () => {
@@ -126,14 +125,14 @@ test('Chat: sperrt Eingabe, Button und Chips während der Anfrage', async () => 
   const gate = new Promise(r => { release = r; });
   const app = loadApp(NOW, {
     elements: { chatInput: input, btnSendChat: btn, chatMessages: container },
-    lists: { '#botChips .chip': [chip] },
-    extra: { sleep: () => gate }
+    lists: { '#botChips .chip': [chip] }
   });
+  app.sleep = () => gate;
   app.appState.config.isDemo = true;
   app.initAnalyseListeners();
 
   input.value = 'Frage';
-  const first = chip.fire('click');
+  chip.fire('click');
   assert.equal(input.disabled, true);
   assert.equal(btn.disabled, true);
   assert.equal(chip.disabled, true);
@@ -144,7 +143,7 @@ test('Chat: sperrt Eingabe, Button und Chips während der Anfrage', async () => 
   assert.equal(container.children.filter(b => b.className.includes('user')).length, 1);
 
   release();
-  await first;
+  await new Promise(r => setImmediate(r));
   assert.equal(input.disabled, false);
   assert.equal(btn.disabled, false);
   assert.equal(chip.disabled, false);
@@ -154,9 +153,9 @@ test('Chat: leere Antwort ergibt "Keine Antwort"', async () => {
   const input = makeEl();
   const container = makeEl();
   const app = loadApp(NOW, {
-    elements: { chatInput: input, btnSendChat: makeEl(), chatMessages: container },
-    extra: { callBackend: async () => ({ success: true, answer: '' }) }
+    elements: { chatInput: input, btnSendChat: makeEl(), chatMessages: container }
   });
+  app.callBackend = async () => ({ success: true, answer: '' });
   app.appState.config.isDemo = false;
   app.appState.config.scriptUrl = 'https://example.test';
   input.value = 'Hallo';
