@@ -24,6 +24,13 @@ function handleSaveSettings() {
   const activeUser = document.getElementById('settingActiveUser').value;
   const isDemo = document.getElementById('settingDemoToggle').checked;
 
+  if (!isDemo && !url) {
+    showToast('Demo-Modus aus: Bitte zuerst die Web-App-URL eingeben');
+    return;
+  }
+
+  const demoChanged = isDemo !== appState.config.isDemo;
+
   saveConfig({
     scriptUrl: url,
     secretToken: secret,
@@ -33,15 +40,37 @@ function handleSaveSettings() {
     isDemo: isDemo
   });
 
+  if (demoChanged) swapDataset(isDemo);
+
   updateUserSelectors();
   initUI();
   renderApp();
   closeSettingsModal();
   showToast('Einstellungen gespeichert');
 
-  if (!isDemo && url) {
+  if (isDemo) {
+    setSyncStatus('demo');
+  } else {
     syncWithBackend();
   }
+}
+
+function swapDataset(toDemo) {
+  if (toDemo) {
+    appState.transactions = [...MOCK_DATA.transactions];
+    appState.items = [...MOCK_DATA.items];
+    appState.balance = calculateBalanceLocally(appState.transactions);
+    return;
+  }
+  let data = {};
+  try {
+    data = JSON.parse(localStorage.getItem(STORAGE_KEYS.CACHED_DATA)) || {};
+  } catch (e) {
+    console.warn('Cache ungültig:', e);
+  }
+  appState.transactions = (data.transactions || []).filter(t => !String(t.id).startsWith('txn_mock_'));
+  appState.items = (data.items || []).filter(i => !String(i.id).startsWith('item_mock_'));
+  appState.balance = calculateBalanceLocally(appState.transactions);
 }
 
 async function testConnectionAndSync() {
@@ -59,7 +88,10 @@ async function testConnectionAndSync() {
     return;
   }
 
+  const wasDemo = appState.config.isDemo;
   saveConfig({ scriptUrl: url, secretToken: secret, isDemo: false });
+  if (wasDemo) swapDataset(false);
+  setSyncStatus('syncing');
 
   try {
     const res = await callBackend('init', {});
@@ -81,11 +113,13 @@ async function testConnectionAndSync() {
     initUI();
     renderApp();
 
+    setSyncStatus('online');
     showToast('Erfolgreich mit Google Sheets verbunden! 🚀');
     closeSettingsModal();
 
   } catch (err) {
     console.error('Verbindungsfehler:', err);
+    setSyncStatus('offline');
     showToast('Verbindung fehlgeschlagen: ' + err.message);
   } finally {
     btn.textContent = '🔄 Verbindung testen & synchronisieren';
@@ -94,31 +128,29 @@ async function testConnectionAndSync() {
 }
 
 async function syncWithBackend() {
+  if (appState.config.isDemo) {
+    setSyncStatus('demo');
+    return;
+  }
   try {
-    const statusDot = document.getElementById('statusDot');
-    const statusText = document.getElementById('statusText');
-    if (statusDot) statusDot.className = 'status-dot';
-    if (statusText) statusText.textContent = 'Synchronisiere...';
-
+    setSyncStatus('syncing');
     const res = await callBackend('init', {});
-    if (res.success) {
-      appState.transactions = res.transactions || [];
-      appState.items = res.items || [];
-      appState.balance = res.balance || calculateBalanceLocally(appState.transactions);
-      saveCache();
-      renderApp();
-      if (statusText) statusText.textContent = 'Online';
-    }
+    if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
+    if (appState.config.isDemo) return;
+    appState.transactions = res.transactions || [];
+    appState.items = res.items || [];
+    appState.balance = res.balance || calculateBalanceLocally(appState.transactions);
+    saveCache();
+    renderApp();
+    setSyncStatus('online');
   } catch (err) {
     console.warn('Hintergrund-Sync fehlgeschlagen:', err);
-    const statusDot = document.getElementById('statusDot');
-    const statusText = document.getElementById('statusText');
-    if (statusDot) statusDot.className = 'status-dot offline';
-    if (statusText) statusText.textContent = 'Offline (Cache)';
+    setSyncStatus('offline');
   }
 }
 
 function initSettingsListeners() {
+  if (appState.config.isDemo) setSyncStatus('demo');
   document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
   document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
   document.getElementById('btnSaveSettings').addEventListener('click', handleSaveSettings);

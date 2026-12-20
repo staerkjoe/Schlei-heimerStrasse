@@ -1,25 +1,52 @@
 
+const SYNC_STATUS = {
+  syncing: { text: 'Synchronisiere...', offline: false, color: '' },
+  online: { text: 'Online', offline: false, color: '' },
+  offline: { text: 'Offline/Fehler', offline: true, color: '' },
+  demo: { text: 'Demo-Modus', offline: false, color: '#f59e0b' }
+};
+
+function setSyncStatus(kind) {
+  const status = SYNC_STATUS[kind];
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  if (statusDot) {
+    statusDot.className = status.offline ? 'status-dot offline' : 'status-dot';
+    statusDot.style.background = status.color;
+  }
+  if (statusText) statusText.textContent = status.text;
+}
+
 async function persistTransaction(txn, items) {
-  // 1. Sofort lokal hinzufügen für verzögerungsfreie UX
   appState.transactions.unshift(txn);
   if (Array.isArray(items) && items.length > 0) {
     appState.items.unshift(...items);
   }
-  saveCache();
-  renderApp();
+  try {
+    if (!appState.config.isDemo) saveCache();
+    renderApp();
+  } catch (e) {
+    console.error('Lokales Speichern fehlgeschlagen:', e);
+    return { success: false, error: e.message };
+  }
 
-  // 2. An Backend senden falls konfiguriert
-  if (!appState.config.isDemo && appState.config.scriptUrl) {
-    try {
-      const res = await callBackend('saveTransaction', {
-        transaction: txn,
-        items: items
-      });
-      if (!res.success) throw new Error(res.error || 'Serverfehler beim Speichern');
-    } catch (e) {
-      console.error('Backend Save Error:', e);
-      showToast('Konnte nicht mit Google Sheets synchronisieren: ' + e.message);
-    }
+  if (appState.config.isDemo || !appState.config.scriptUrl) {
+    return { success: true };
+  }
+
+  try {
+    const res = await callBackend('saveTransaction', {
+      transaction: txn,
+      items: items
+    });
+    if (!res.success) throw new Error(res.error || 'Serverfehler beim Speichern');
+    setSyncStatus('online');
+    return { success: true };
+  } catch (e) {
+    console.error('Backend Save Error:', e);
+    setSyncStatus('offline');
+    showToast('Konnte nicht mit Google Sheets synchronisieren: ' + e.message);
+    return { success: false, error: e.message };
   }
 }
 
