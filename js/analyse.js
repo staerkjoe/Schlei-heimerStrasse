@@ -6,7 +6,7 @@ function filterByTimeframe(transactions, range) {
 
   return transactions.filter(t => {
     const d = new Date(t.date || t.createdAt);
-    if (isNaN(d.getTime())) return true;
+    if (isNaN(d.getTime())) return false;
 
     if (range === 'this_month') {
       return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
@@ -18,6 +18,24 @@ function filterByTimeframe(transactions, range) {
     }
     return true; // 'all'
   });
+}
+
+function countMonthsInRange(transactions) {
+  const now = new Date();
+  let earliest = null;
+  transactions.forEach(t => {
+    const d = new Date(t.date || t.createdAt);
+    if (!isNaN(d.getTime()) && (earliest === null || d < earliest)) earliest = d;
+  });
+  if (earliest === null) return 1;
+  const months = (now.getFullYear() - earliest.getFullYear()) * 12 + now.getMonth() - earliest.getMonth() + 1;
+  return Math.max(1, months);
+}
+
+const CATEGORY_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#64748B', '#EF4444', '#14B8A6', '#F97316', '#6366F1'];
+
+function categoryColors(count) {
+  return Array.from({ length: count }, (_, i) => CATEGORY_COLORS[i % CATEGORY_COLORS.length]);
 }
 
 function renderAnalytics() {
@@ -52,8 +70,8 @@ function renderAnalytics() {
   let monthsCount = 1;
   if (appState.activeTimeframe === 'ytd') {
     monthsCount = Math.max(1, new Date().getMonth() + 1);
-  } else if (appState.activeTimeframe === 'all' && consumptionTxs.length > 0) {
-    monthsCount = 3; // sinnvoller Standard
+  } else if (appState.activeTimeframe === 'all') {
+    monthsCount = countMonthsInRange(consumptionTxs);
   }
   const monthlyAvg = totalExpenses / monthsCount;
   document.getElementById('statsMonthlyAvg').textContent = formatEuro(monthlyAvg);
@@ -75,15 +93,6 @@ function renderCategoryChart(categoryTotals) {
     dataValues.push(1);
   }
 
-  const bgColors = [
-    '#3B82F6', // Blue
-    '#10B981', // Green
-    '#F59E0B', // Amber
-    '#8B5CF6', // Purple
-    '#EC4899', // Pink
-    '#64748B'  // Muted
-  ];
-
   if (appState.categoryChartInstance) {
     appState.categoryChartInstance.destroy();
   }
@@ -94,7 +103,7 @@ function renderCategoryChart(categoryTotals) {
       labels: categories,
       datasets: [{
         data: dataValues,
-        backgroundColor: bgColors.slice(0, categories.length),
+        backgroundColor: categoryColors(categories.length),
         borderWidth: 0,
         hoverOffset: 4
       }]
@@ -175,15 +184,30 @@ function renderMonthlyTrendChart() {
   });
 }
 
+let chatBusy = false;
+
+function setChatBusy(busy) {
+  chatBusy = busy;
+  const controls = [
+    document.getElementById('chatInput'),
+    document.getElementById('btnSendChat'),
+    ...document.querySelectorAll('#botChips .chip')
+  ];
+  controls.forEach(el => {
+    if (el) el.disabled = busy;
+  });
+}
+
 async function handleSendChatMessage() {
+  if (chatBusy) return;
   const input = document.getElementById('chatInput');
   const question = input ? input.value.trim() : '';
   if (!question) return;
 
+  setChatBusy(true);
   input.value = '';
   appendChatBubble(question, 'user');
 
-  // Loading Bubble
   const loadingBubble = appendChatBubble('Gemini überlegt... 💭', 'assistant');
 
   try {
@@ -198,11 +222,12 @@ async function handleSendChatMessage() {
       answer = res.answer;
     }
 
-    loadingBubble.innerHTML = formatMarkdown(answer);
-
+    loadingBubble.innerHTML = answer && String(answer).trim() ? formatMarkdown(answer) : 'Keine Antwort';
   } catch (err) {
     console.error('Chatbot-Fehler:', err);
     loadingBubble.innerHTML = `⚠️ Entschuldige, ich konnte die Frage nicht beantworten: ${escapeHtml(err.message)}`;
+  } finally {
+    setChatBusy(false);
   }
 }
 
