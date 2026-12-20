@@ -1,67 +1,76 @@
 
+const wordEnd = terms => new RegExp(`(?<![\\p{L}])[\\p{L}-]*(?:${terms})(?![\\p{L}])`, 'iu');
+const wordStart = terms => new RegExp(`(?<![\\p{L}])(?:${terms})`, 'iu');
+
 const PANTRY_CATEGORIES = {
   oil_vinegar: {
     id: 'oil_vinegar',
     label: 'Öl & Essig',
     icon: '🫒',
-    pattern: /(öl|speiseöl|olivenöl|rapsöl|sonnenblumenöl|sesamöl|bratöl|essig|vinegar|balsamico|aceto|sojaso[sß]e|tamari|teriyaki|\boil\b)/i
+    pattern: wordEnd('öl|essig|vinegar|balsamico|aceto|sojaso[sß]e|tamari|teriyaki|oil')
   },
   spices: {
     id: 'spices',
     label: 'Gewürze',
     icon: '🧂',
-    pattern: /(salz|salt|pfeffer|pepper|paprikapulver|oregano|basilikum|thymian|rosmarin|curry|kurkuma|zimt|chili|kreuzkümmel|muskat|lorbeer|knoblauchpulver|gewürz|kräuter)/i
+    pattern: wordEnd('salz|salt|pfeffer|pepper|paprikapulver|oregano|basilikum|thymian|rosmarin|curry|kurkuma|zimt|chili|kreuzkümmel|muskat|lorbeer|knoblauchpulver|gewürz|gewürzmischung|kräuter')
   },
   condiments: {
     id: 'condiments',
     label: 'Kondimente',
     icon: '🥫',
-    pattern: /(ketchup|senf|mustard|mayo|mayonnaise|sriracha|tabasco|pesto|sambal|remoulade|bbq|barbecue|dressing|worcester|ajvar)/i
+    pattern: wordEnd('ketchup|senf|mustard|mayo|mayonnaise|sriracha|tabasco|pesto|sambal|remoulade|bbq|barbecue|dressing|worcester|ajvar')
   },
   cleaning: {
     id: 'cleaning',
     label: 'Putzmittel',
     icon: '🧼',
-    pattern: /(spül|tabs|allzweckreiniger|glasreiniger|scheuermilch|wc-reiniger|badreiniger|putzmittel|putzstein|schwamm|schwämme|lappen|mikrofasertuch|entkalker|klarspüler|waschmittel)/i
+    pattern: new RegExp(`${wordStart('spül').source}|${wordEnd('tabs|reiniger|scheuermilch|putzmittel|putzstein|schwamm|schwämme|lappen|mikrofasertuch|entkalker|klarspüler|waschmittel').source}`, 'iu')
   },
   household: {
     id: 'household',
     label: 'Haushalt',
     icon: '🧻',
-    pattern: /(müllbeutel|mülltüten|abfallbeutel|backpapier|airfryer|alufolie|frischhaltefolie|toilettenpapier|klopapier|küchenrolle|küchentücher|servietten|zipper|gefrierbeutel|kerzen|feuerzeug|batterien)/i
+    pattern: wordEnd('müllbeutel|mülltüten|abfallbeutel|backpapier|airfryer|alufolie|frischhaltefolie|toilettenpapier|klopapier|küchenrolle|küchentücher|servietten|zipper|gefrierbeutel|kerzen|feuerzeug|batterien')
   },
   utensils: {
     id: 'utensils',
     label: 'Küchenutensilien',
     icon: '🔪',
-    pattern: /(schneidebrett|brett|messer|knife|schere|pfannenwender|kochlöffel|schäler|sparschäler|dosenöffner|sieb|reibe|schneebesen|korkenzieher|schöpflöffel|pfanne|topf)/i
+    pattern: wordEnd('brett|messer|knife|schere|pfannenwender|kochlöffel|schäler|sparschäler|dosenöffner|sieb|reibe|schneebesen|korkenzieher|schöpflöffel|pfanne|topf')
   }
 };
 
+const PANTRY_CATEGORY_ALIASES = [
+  [/öl|essig|oil/, 'oil_vinegar'],
+  [/gewürz|spice/, 'spices'],
+  [/kondiment|condiment|senf|ketchup|pesto/, 'condiments'],
+  [/putzmittel|cleaning|spül/, 'cleaning'],
+  [/haushalt|household/, 'household'],
+  [/utensil/, 'utensils']
+];
+
+function pantryCategoryFromLabel(label) {
+  const text = String(label || '').toLowerCase();
+  const hit = PANTRY_CATEGORY_ALIASES.find(([re]) => re.test(text));
+  return hit ? PANTRY_CATEGORIES[hit[1]] : null;
+}
+
 /**
- * Striktes Whitelist-Filter: Ordnet einen Artikel einer der 6 WG-Kategorien zu.
- * Gibt null zurück für kurzlebige Kochzutaten (Kürbis, Fleisch, Brot, Milch, Obst etc.)!
+ * Ordnet einen Artikel einer Pantry-Kategorie zu. Ein gesetztes item.pantryCategory hat Vorrang,
+ * explizites null heißt "kein Vorrat". Sonst entscheidet der Artikelname.
  */
 function classifyPantryItem(item) {
   if (!item || !item.name) return null;
+  if (item.pantryCategory === null) return null;
+
+  const labelled = pantryCategoryFromLabel(item.pantryCategory) || pantryCategoryFromLabel(item.category);
+  if (labelled) return labelled;
+
   const name = String(item.name).trim();
-  const cat = String(item.pantryCategory || item.category || '').toLowerCase();
-
-  // 1. Prüfung über direkte Gemini-Pantry-Kategorie oder Subkategorie
-  if (cat.includes('öl') || cat.includes('essig') || cat.includes('oil')) return PANTRY_CATEGORIES.oil_vinegar;
-  if (cat.includes('gewürz') || cat.includes('spice')) return PANTRY_CATEGORIES.spices;
-  if (cat.includes('kondiment') || cat.includes('condiment') || cat.includes('senf') || cat.includes('ketchup') || cat.includes('pesto')) return PANTRY_CATEGORIES.condiments;
-  if (cat.includes('putzmittel') || cat.includes('cleaning') || cat.includes('spül')) return PANTRY_CATEGORIES.cleaning;
-  if (cat.includes('utensil')) return PANTRY_CATEGORIES.utensils;
-
-  // 2. Keyword-Matching gegen die 6 Pantry-Kategorien
   for (const key in PANTRY_CATEGORIES) {
-    if (PANTRY_CATEGORIES[key].pattern.test(name)) {
-      return PANTRY_CATEGORIES[key];
-    }
+    if (PANTRY_CATEGORIES[key].pattern.test(name)) return PANTRY_CATEGORIES[key];
   }
-
-  // Alles andere (wie Kürbis, Fleisch, Milch, Nudeln, Obst, Gemüse etc.) ist Frischeware -> null!
   return null;
 }
 
@@ -125,7 +134,7 @@ function renderPantry() {
 
   // 4. Kategorie-Zusammenfassungs-Banner (Option B) berechnen
   let summarySpent = 0;
-  let summaryLabel = 'Alle WG-Vorräte';
+  let summaryLabel = 'Alle Vorräte';
   let summaryIcon = '🥫';
 
   if (activeCat && activeCat !== 'all' && PANTRY_CATEGORIES[activeCat]) {
@@ -150,13 +159,13 @@ function renderPantry() {
   if (iconEl) iconEl.textContent = summaryIcon;
   if (labelEl) labelEl.textContent = summaryLabel;
   if (spentEl) spentEl.textContent = formatEuro(summarySpent);
-  if (countEl) countEl.textContent = `${items.length} Vorräte gelistet`;
+  if (countEl) countEl.textContent = items.length === 1 ? '1 Vorrat' : `${items.length} Vorräte`;
 
   if (items.length === 0) {
     listEl.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">🥫</div>
-        <p>Keine WG-Vorräte in dieser Auswahl.<br>Einmalige Kochzutaten (z. B. Kürbis, Fleisch) werden hier bewusst ausgeblendet.</p>
+        <p>Keine Vorräte in dieser Auswahl.<br>Einmalige Kochzutaten (z. B. Kürbis, Fleisch) werden hier bewusst ausgeblendet.</p>
       </div>
     `;
     return;
@@ -282,7 +291,7 @@ window.openPantryDetailModal = (normKey) => {
       <div class="pantry-kpi-card">
         <div class="pantry-kpi-title">Wer hat bezahlt?</div>
         <div class="pantry-kpi-value" style="font-size: 14px;">${escapeHtml(buyerSummaryStr || 'WG')}</div>
-        <div class="pantry-kpi-sub">Käufe pro Mitbewohner</div>
+        <div class="pantry-kpi-sub">Käufe pro Person</div>
       </div>
     </div>
 
