@@ -136,6 +136,7 @@ async function syncWithBackend() {
     setSyncStatus('syncing');
     const res = await callBackend('init', {});
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
+    if (appState.config.isDemo) return;
     appState.transactions = res.transactions || [];
     appState.items = res.items || [];
     appState.balance = res.balance || calculateBalanceLocally(appState.transactions);
