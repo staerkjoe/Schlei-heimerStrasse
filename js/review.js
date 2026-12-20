@@ -1,5 +1,33 @@
 let reviewSplitEditor = null;
 
+function reviewLineTotal(item) {
+  return (Number(item.price) || 0) * (Number(item.quantity) || 1);
+}
+
+function reviewItemsSum(items) {
+  const sum = items.reduce((acc, it) => acc + reviewLineTotal(it), 0);
+  return Math.round(sum * 100) / 100;
+}
+
+function buildReviewItems(items, ctx) {
+  return items.map((it, idx) => {
+    const item = {
+      id: `item_${ctx.stamp}_${idx}`,
+      transactionId: ctx.txnId,
+      name: it.name || ctx.merchant,
+      quantity: Number(it.quantity) || 1,
+      price: Number(it.price) || 0,
+      assignedTo: 'GEMEINSAM',
+      category: it.category || ctx.category,
+      date: ctx.date,
+      paidBy: ctx.paidBy,
+      store: ctx.merchant
+    };
+    if (it.pantryCategory !== undefined) item.pantryCategory = it.pantryCategory;
+    return item;
+  });
+}
+
 function openReviewModal(parsedData) {
   const modal = document.getElementById('reviewModal');
   const merchantInput = document.getElementById('reviewMerchant');
@@ -22,7 +50,7 @@ function openReviewModal(parsedData) {
 
   applySplitMethod(reviewSplitEditor, normalizeSuggestedSplit(parsedData.suggestedSplit, parsedData.customParts));
 
-  appState.reviewItems = Array.isArray(parsedData.items) ? [...parsedData.items] : [];
+  appState.reviewItems = Array.isArray(parsedData.items) ? parsedData.items.map(it => ({ ...it })) : [];
   renderReviewItemsTable();
 
   modal.classList.add('open');
@@ -31,14 +59,23 @@ function openReviewModal(parsedData) {
 function closeReviewModal() {
   const modal = document.getElementById('reviewModal');
   if (modal) modal.classList.remove('open');
+  appState.reviewItems = [];
 }
 
 function renderReviewItemsTable() {
   const tbody = document.getElementById('reviewItemsTbody');
   if (!tbody) return;
+  const headRow = tbody.parentElement && tbody.parentElement.querySelector('thead tr');
+  if (headRow) {
+    headRow.innerHTML = `
+      <th>Artikel</th>
+      <th style="width: 48px;">Menge</th>
+      <th style="width: 70px;">Preis €</th>
+      <th style="width: 30px;"></th>`;
+  }
 
   if (appState.reviewItems.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 12px;">Keine Einzelposten vorhanden.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 12px;">Keine Einzelposten vorhanden.</td></tr>`;
     return;
   }
 
@@ -46,6 +83,9 @@ function renderReviewItemsTable() {
     <tr>
       <td>
         <input type="text" value="${escapeHtml(item.name || '')}" onchange="updateReviewItemName(${idx}, this.value)" placeholder="Artikelname">
+      </td>
+      <td>
+        <input type="number" min="1" step="1" value="${Number(item.quantity) || 1}" onchange="updateReviewItemQuantity(${idx}, this.value)" style="text-align: center;">
       </td>
       <td>
         <input type="number" step="0.01" value="${Number(item.price || 0).toFixed(2)}" onchange="updateReviewItemPrice(${idx}, this.value)" style="text-align: right;">
@@ -62,19 +102,28 @@ window.updateReviewItemName = (idx, val) => {
 };
 
 window.updateReviewItemPrice = (idx, val) => {
-  if (appState.reviewItems[idx]) {
-    const oldPrice = Number(appState.reviewItems[idx].price) || 0;
-    const newPrice = parseFloat(val) || 0;
-    const diff = newPrice - oldPrice;
-    appState.reviewItems[idx].price = newPrice;
+  const item = appState.reviewItems[idx];
+  if (item) {
+    const before = reviewLineTotal(item);
+    item.price = parseFloat(val) || 0;
+    adjustReviewTotal(reviewLineTotal(item) - before);
+  }
+};
 
-    adjustReviewTotal(diff);
+window.updateReviewItemQuantity = (idx, val) => {
+  const item = appState.reviewItems[idx];
+  if (item) {
+    const before = reviewLineTotal(item);
+    const qty = parseInt(val, 10);
+    item.quantity = qty > 0 ? qty : 1;
+    adjustReviewTotal(reviewLineTotal(item) - before);
+    renderReviewItemsTable();
   }
 };
 
 window.removeReviewItem = (idx) => {
   if (idx >= 0 && idx < appState.reviewItems.length) {
-    adjustReviewTotal(-(Number(appState.reviewItems[idx].price) || 0));
+    adjustReviewTotal(-reviewLineTotal(appState.reviewItems[idx]));
     appState.reviewItems.splice(idx, 1);
     renderReviewItemsTable();
   }
@@ -129,18 +178,7 @@ async function handleConfirmSaveReview() {
     createdAt: new Date().toISOString()
   };
 
-  const items = appState.reviewItems.map((it, idx) => ({
-    id: `item_${Date.now()}_${idx}`,
-    transactionId: txnId,
-    name: it.name || merchant,
-    quantity: it.quantity || 1,
-    price: Number(it.price) || 0,
-    assignedTo: 'GEMEINSAM',
-    category: it.category || category,
-    date: date,
-    paidBy: paidBy,
-    store: merchant
-  }));
+  const items = buildReviewItems(appState.reviewItems, { txnId, merchant, category, date, paidBy, stamp: Date.now() });
 
   const btn = document.getElementById('btnConfirmSaveReview');
   btn.disabled = true;
@@ -150,6 +188,7 @@ async function handleConfirmSaveReview() {
     showToast(res.error || 'Speichern fehlgeschlagen');
     return;
   }
+  removeImagePreview();
   closeReviewModal();
   switchTab('tab-saldo');
   showToast('Transaktion erfolgreich gespeichert! 🎉');
