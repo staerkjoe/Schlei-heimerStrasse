@@ -13,7 +13,7 @@ const PANTRY_CATEGORIES = {
     id: 'spices',
     label: 'Gewürze',
     icon: '🧂',
-    pattern: wordEnd('salz|salt|pfeffer|pepper|paprikapulver|oregano|basilikum|thymian|rosmarin|curry|kurkuma|zimt|chili|kreuzkümmel|muskat|lorbeer|knoblauchpulver|gewürz|gewürzmischung|kräuter')
+    pattern: wordEnd('salz|salt|pfeffer|pepper|paprikapulver|oregano|basilikum|thymian|rosmarin|curry|kurkuma|zimt|chili|kreuzkümmel|muskat|lorbeer|knoblauchpulver|gewürz|gewürze|gewürzmischung|kräuter|chilipulver|currypulver|chiliflocken|muskatnuss|lorbeerblätter|zimtstangen|pfefferkörner')
   },
   condiments: {
     id: 'condiments',
@@ -25,13 +25,13 @@ const PANTRY_CATEGORIES = {
     id: 'cleaning',
     label: 'Putzmittel',
     icon: '🧼',
-    pattern: new RegExp(`${wordStart('spül').source}|${wordEnd('tabs|reiniger|scheuermilch|putzmittel|putzstein|schwamm|schwämme|lappen|mikrofasertuch|entkalker|klarspüler|waschmittel').source}`, 'iu')
+    pattern: new RegExp(`${wordStart('spül').source}|${wordEnd('spülmittel|spültabs|spültücher|tabs|reiniger|scheuermilch|putzmittel|putzstein|schwamm|schwämme|lappen|mikrofasertuch|entkalker|klarspüler|waschmittel').source}`, 'iu')
   },
   household: {
     id: 'household',
     label: 'Haushalt',
     icon: '🧻',
-    pattern: wordEnd('müllbeutel|mülltüten|abfallbeutel|backpapier|airfryer|alufolie|frischhaltefolie|toilettenpapier|klopapier|küchenrolle|küchentücher|servietten|zipper|gefrierbeutel|kerzen|feuerzeug|batterien')
+    pattern: wordEnd('müllbeutel|mülltüten|abfallbeutel|backpapier|airfryer|alufolie|frischhaltefolie|toilettenpapier|klopapier|küchenrolle|küchenrollen|küchentücher|servietten|zipper|gefrierbeutel|kerzen|feuerzeug|batterien')
   },
   utensils: {
     id: 'utensils',

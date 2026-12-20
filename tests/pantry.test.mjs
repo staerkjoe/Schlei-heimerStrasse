@@ -33,6 +33,12 @@ test('ohne pantryCategory entscheidet der Name', () => {
   assert.equal(idOf({ name: 'Kochtopf' }), 'utensils');
   assert.equal(idOf({ name: 'Messer' }), 'utensils');
   assert.equal(idOf({ name: 'Müllbeutel' }), 'household');
+  assert.equal(idOf({ name: 'Geschirrspülmittel' }), 'cleaning');
+  assert.equal(idOf({ name: 'Handspülmittel' }), 'cleaning');
+  assert.equal(idOf({ name: 'Gewürze' }), 'spices');
+  assert.equal(idOf({ name: 'Chilipulver' }), 'spices');
+  assert.equal(idOf({ name: 'Lorbeerblätter' }), 'spices');
+  assert.equal(idOf({ name: 'Küchenrollen' }), 'household');
 });
 
 test('keine Fehltreffer durch Teilwörter', () => {
