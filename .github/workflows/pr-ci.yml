@@ -31,4 +31,4 @@ jobs:
 
       - name: Tests
         run: |
-          if [ -d tests ]; then node --test tests/; else echo "Kein tests/-Ordner."; fi
+          if ls tests/*.test.mjs >/dev/null 2>&1; then node --test tests/*.test.mjs; else echo "Keine Tests."; fi
