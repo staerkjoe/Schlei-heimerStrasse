@@ -35,6 +35,9 @@ function handleSaveSettings() {
   }
 
   const demoChanged = isDemo !== appState.config.isDemo;
+  const changedPaypal = {};
+  if (paypalA !== normalizePaypalName(appState.config.paypalA)) changedPaypal.paypalA = paypalA;
+  if (paypalB !== normalizePaypalName(appState.config.paypalB)) changedPaypal.paypalB = paypalB;
 
   saveConfig({
     scriptUrl: url,
@@ -57,7 +60,7 @@ function handleSaveSettings() {
   if (isDemo) {
     setSyncStatus('demo');
   } else {
-    saveSharedConfig({ paypalA, paypalB }).then(saved => {
+    (Object.keys(changedPaypal).length ? saveSharedConfig(changedPaypal) : Promise.resolve(true)).then(saved => {
       if (saved) syncWithBackend();
       else showToast('PayPal-Namen nur auf diesem Gerät gespeichert (Sheet nicht erreichbar)');
     });
@@ -120,11 +123,11 @@ async function testConnectionAndSync() {
     if (res.config) {
       saveConfig({
         ...renamedUsers(res.config.userA || appState.config.userA, res.config.userB || appState.config.userB),
-        ...paypalFromServer(res.config),
         isDemo: false
       });
     }
     applyServerData(res);
+    adoptServerPaypal(res.config);
 
     saveCache();
     updateUserSelectors();
@@ -157,6 +160,7 @@ async function syncWithBackend() {
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
     if (appState.config.isDemo) return;
     applyServerData(res);
+    adoptServerPaypal(res.config);
     saveCache();
     renderApp();
     setSyncStatus('online');
@@ -166,11 +170,14 @@ async function syncWithBackend() {
   }
 }
 
-function paypalFromServer(serverConfig) {
+function adoptServerPaypal(serverConfig) {
+  if (!serverConfig) return;
   const result = {};
-  if (typeof serverConfig.paypalA === 'string') result.paypalA = normalizePaypalName(serverConfig.paypalA);
-  if (typeof serverConfig.paypalB === 'string') result.paypalB = normalizePaypalName(serverConfig.paypalB);
-  return result;
+  ['paypalA', 'paypalB'].forEach(field => {
+    const name = normalizePaypalName(serverConfig[field]);
+    if (name) result[field] = name;
+  });
+  if (Object.keys(result).length) saveConfig(result);
 }
 
 function refreshPaypalLabels() {

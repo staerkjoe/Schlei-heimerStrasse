@@ -93,7 +93,16 @@ test('Quitt: kein PayPal-Bereich', () => {
 test('Klick öffnet den Link in neuem Tab und zeigt die Bestätigung', () => {
   const app = loadApp();
   section(app, { net: 12.5, activeUser: 'B', paypalA: 'johannes' });
+  app.els.settleAmount.value = '12.50';
   app.handlePaypalPay();
   assert.deepEqual(Array.from(app.opened[0]), ['https://paypal.me/johannes/12.50EUR', '_blank', 'noopener']);
   assert.equal(app.els.settlePaypalConfirm.hidden, false);
+});
+
+test('Klick nutzt den im Dialog eingegebenen Betrag', () => {
+  const app = loadApp();
+  section(app, { net: 12.5, activeUser: 'B', paypalA: 'johannes' });
+  app.els.settleAmount.value = '5';
+  app.handlePaypalPay();
+  assert.equal(app.opened[0][0], 'https://paypal.me/johannes/5.00EUR');
 });
