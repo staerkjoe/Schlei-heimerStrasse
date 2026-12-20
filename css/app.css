@@ -1236,3 +1236,11 @@ body:has(.modal-overlay.open) {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+.paypal-box { margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.paypal-box[hidden], .paypal-box [hidden] { display: none; }
+.btn-paypal { width: 100%; background: #0070BA; }
+.paypal-hint { font-size: 13px; color: var(--text-muted); text-align: center; }
+.paypal-hint a { color: #60A5FA; }
+.paypal-confirm { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+.paypal-confirm-text { font-size: 14px; font-weight: 700; }

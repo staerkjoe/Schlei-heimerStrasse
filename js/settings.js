@@ -5,8 +5,11 @@ function openSettingsModal() {
   document.getElementById('settingSecret').value = appState.config.secretToken || '';
   document.getElementById('settingUserA').value = appState.config.userA || 'Johannes';
   document.getElementById('settingUserB').value = appState.config.userB || 'David';
+  document.getElementById('settingPaypalA').value = appState.config.paypalA || '';
+  document.getElementById('settingPaypalB').value = appState.config.paypalB || '';
   document.getElementById('settingDemoToggle').checked = appState.config.isDemo;
 
+  refreshPaypalLabels();
   updateUserSelectors();
   modal.classList.add('open');
 }
@@ -22,6 +25,8 @@ function handleSaveSettings() {
   const userA = document.getElementById('settingUserA').value.trim() || 'Johannes';
   const userB = document.getElementById('settingUserB').value.trim() || 'David';
   const activeUser = document.getElementById('settingActiveUser').value;
+  const paypalA = normalizePaypalName(document.getElementById('settingPaypalA').value);
+  const paypalB = normalizePaypalName(document.getElementById('settingPaypalB').value);
   const isDemo = document.getElementById('settingDemoToggle').checked;
 
   if (!isDemo && !url) {
@@ -30,11 +35,16 @@ function handleSaveSettings() {
   }
 
   const demoChanged = isDemo !== appState.config.isDemo;
+  const changedPaypal = {};
+  if (paypalA !== normalizePaypalName(appState.config.paypalA)) changedPaypal.paypalA = paypalA;
+  if (paypalB !== normalizePaypalName(appState.config.paypalB)) changedPaypal.paypalB = paypalB;
 
   saveConfig({
     scriptUrl: url,
     secretToken: secret,
     ...renamedUsers(userA, userB),
+    paypalA,
+    paypalB,
     activeUser: activeUser,
     isDemo: isDemo
   });
@@ -50,7 +60,20 @@ function handleSaveSettings() {
   if (isDemo) {
     setSyncStatus('demo');
   } else {
-    syncWithBackend();
+    (Object.keys(changedPaypal).length ? saveSharedConfig(changedPaypal) : Promise.resolve(true)).then(saved => {
+      if (saved) syncWithBackend();
+      else showToast('PayPal-Namen nur auf diesem Gerät gespeichert (Sheet nicht erreichbar)');
+    });
+  }
+}
+
+async function saveSharedConfig(values) {
+  try {
+    const res = await callBackend('saveConfig', values);
+    return !!res.success;
+  } catch (err) {
+    console.warn('PayPal-Namen nicht im Sheet gespeichert:', err);
+    return false;
   }
 }
 
@@ -104,6 +127,7 @@ async function testConnectionAndSync() {
       });
     }
     applyServerData(res);
+    adoptServerPaypal(res.config);
 
     saveCache();
     updateUserSelectors();
@@ -136,6 +160,7 @@ async function syncWithBackend() {
     if (!res.success) throw new Error(res.error || 'Server lehnte Anfrage ab');
     if (appState.config.isDemo) return;
     applyServerData(res);
+    adoptServerPaypal(res.config);
     saveCache();
     renderApp();
     setSyncStatus('online');
@@ -145,11 +170,29 @@ async function syncWithBackend() {
   }
 }
 
+function adoptServerPaypal(serverConfig) {
+  if (!serverConfig) return;
+  const result = {};
+  ['paypalA', 'paypalB'].forEach(field => {
+    const name = normalizePaypalName(serverConfig[field]);
+    if (name) result[field] = name;
+  });
+  if (Object.keys(result).length) saveConfig(result);
+}
+
+function refreshPaypalLabels() {
+  const userA = document.getElementById('settingUserA').value.trim() || 'Johannes';
+  const userB = document.getElementById('settingUserB').value.trim() || 'David';
+  document.getElementById('labelPaypalA').textContent = `PayPal.me von ${userA}`;
+  document.getElementById('labelPaypalB').textContent = `PayPal.me von ${userB}`;
+}
+
 function refreshActiveUserOptions() {
   const select = document.getElementById('settingActiveUser');
   const userA = document.getElementById('settingUserA').value.trim() || 'Johannes';
   const userB = document.getElementById('settingUserB').value.trim() || 'David';
   setUserOptions(select, userA, userB, select.value || appState.config.activeUser);
+  refreshPaypalLabels();
 }
 
 function initSettingsListeners() {

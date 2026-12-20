@@ -145,6 +145,78 @@ function renderTransactions() {
   }).join('');
 }
 
+function normalizePaypalName(input) {
+  let value = String(input == null ? '' : input).trim();
+  const url = value.match(/paypal\.me\/([^/?#\s]+)/i);
+  if (url) value = url[1];
+  value = value.replace(/[^A-Za-z0-9]/g, '');
+  return value;
+}
+
+function buildPaypalLink(name, amount) {
+  const clean = normalizePaypalName(name);
+  const value = Number(amount);
+  if (!clean || !isFinite(value) || value <= 0) return null;
+  return `https://paypal.me/${clean}/${value.toFixed(2)}EUR`;
+}
+
+function paypalNameOf(key) {
+  return normalizePaypalName(key === 'A' ? appState.config.paypalA : appState.config.paypalB);
+}
+
+function updatePaypalSection() {
+  const section = document.getElementById('settlePaypal');
+  if (!section) return;
+  const net = appState.balance.netAmount;
+  const debtor = net < 0 ? 'A' : 'B';
+  const creditor = otherKey(debtor);
+  const amount = Math.abs(net);
+  const confirm = document.getElementById('settlePaypalConfirm');
+  const btn = document.getElementById('btnPaypalPay');
+  const hint = document.getElementById('settlePaypalHint');
+  confirm.hidden = true;
+  btn.hidden = true;
+  hint.hidden = true;
+  if (amount < 0.01 || appState.config.activeUser !== debtor) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  const link = buildPaypalLink(paypalNameOf(creditor), amount);
+  if (link) {
+    btn.hidden = false;
+    btn.dataset.link = link;
+    btn.dataset.name = paypalNameOf(creditor);
+    btn.textContent = `Mit PayPal zahlen (${formatEuro(amount)})`;
+  } else {
+    hint.hidden = false;
+    hint.innerHTML = `${escapeHtml(userName(creditor))} hat noch keinen PayPal.me-Namen hinterlegt. <a href="#" id="linkPaypalSettings">In den Einstellungen eintragen</a>`;
+    document.getElementById('linkPaypalSettings').addEventListener('click', event => {
+      event.preventDefault();
+      closeSettleModal();
+      openSettingsModal();
+    });
+  }
+}
+
+function refreshPaypalLabel() {
+  const btn = document.getElementById('btnPaypalPay');
+  const amount = parseFloat(document.getElementById('settleAmount').value);
+  if (btn.hidden || !isFinite(amount) || amount <= 0) return;
+  btn.textContent = `Mit PayPal zahlen (${formatEuro(amount)})`;
+}
+
+function handlePaypalPay() {
+  const btn = document.getElementById('btnPaypalPay');
+  const link = buildPaypalLink(btn.dataset.name, parseFloat(document.getElementById('settleAmount').value));
+  if (!link) {
+    showToast('Bitte gültigen Betrag eingeben');
+    return;
+  }
+  window.open(link, '_blank', 'noopener');
+  document.getElementById('settlePaypalConfirm').hidden = false;
+}
+
 function openSettleModal() {
   const modal = document.getElementById('settleModal');
   const net = appState.balance.netAmount;
@@ -171,6 +243,7 @@ function openSettleModal() {
   }
 
   setTodayInDateFields(['settleDate']);
+  updatePaypalSection();
   modal.classList.add('open');
 }
 
@@ -283,6 +356,9 @@ function initSaldoListeners() {
   document.getElementById('btnCloseSettle').addEventListener('click', closeSettleModal);
   document.getElementById('btnCancelSettle').addEventListener('click', closeSettleModal);
   document.getElementById('btnConfirmSettle').addEventListener('click', handleConfirmSettle);
+  document.getElementById('btnPaypalPay').addEventListener('click', handlePaypalPay);
+  document.getElementById('settleAmount').addEventListener('input', refreshPaypalLabel);
+  document.getElementById('btnPaypalBooked').addEventListener('click', handleConfirmSettle);
 
   document.getElementById('btnCloseDetail').addEventListener('click', closeDetailModal);
   document.getElementById('btnDoneDetail').addEventListener('click', closeDetailModal);
