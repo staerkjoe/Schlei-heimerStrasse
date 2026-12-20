@@ -20,6 +20,7 @@
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="css/app.css?v=4">
+  <style>.split-parts .btn-icon:disabled { opacity: 0.35; cursor: default; }</style>
 
   <!-- Chart.js for Statistics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -205,10 +206,26 @@
         <div class="form-group">
           <label class="form-label" for="manualSplit">Aufteilung</label>
           <select class="select-input" id="manualSplit">
-            <option value="50_50">50 / 50 (Halbe-Halbe)</option>
-            <option value="100_USER_A">100% Zahler</option>
-            <option value="100_USER_B">100% Mitbewohner</option>
+            <option value="50_50">Halbe-Halbe</option>
+            <option value="100_USER_A">Alles Zahler</option>
+            <option value="100_USER_B">Alles andere Person</option>
+            <option value="CUSTOM">Nach Teilen…</option>
           </select>
+          <div class="split-parts" id="manualParts" hidden>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+              <span class="split-parts-name" data-user="a" style="flex: 1; font-weight: 600;"></span>
+              <button type="button" class="btn-icon" data-user="a" data-step="-1" aria-label="Teil weniger">−</button>
+              <span class="split-parts-count" data-user="a" style="min-width: 24px; text-align: center; font-weight: 700;"></span>
+              <button type="button" class="btn-icon" data-user="a" data-step="1" aria-label="Teil mehr">+</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+              <span class="split-parts-name" data-user="b" style="flex: 1; font-weight: 600;"></span>
+              <button type="button" class="btn-icon" data-user="b" data-step="-1" aria-label="Teil weniger">−</button>
+              <span class="split-parts-count" data-user="b" style="min-width: 24px; text-align: center; font-weight: 700;"></span>
+              <button type="button" class="btn-icon" data-user="b" data-step="1" aria-label="Teil mehr">+</button>
+            </div>
+            <div class="split-parts-preview" style="margin-top: 10px; font-size: 13px; color: var(--text-secondary);"></div>
+          </div>
         </div>
         <button class="btn-primary" id="btnSaveManual">
           <span>💾</span>
@@ -249,7 +266,7 @@
           <div class="sub">ausgelegt</div>
         </div>
         <div class="stat-box">
-          <div class="title" id="statUserBLabel">Mitbewohner</div>
+          <div class="title" id="statUserBLabel">David</div>
           <div class="number" id="statUserBAmount">0,00 €</div>
           <div class="sub">ausgelegt</div>
         </div>
@@ -427,10 +444,26 @@
         <div class="form-group">
           <label class="form-label" for="reviewSplit">Aufteilung</label>
           <select class="select-input" id="reviewSplit">
-            <option value="50_50">50 / 50 (Halbe-Halbe)</option>
-            <option value="100_USER_A">100% Zahler</option>
-            <option value="100_USER_B">100% Mitbewohner</option>
+            <option value="50_50">Halbe-Halbe</option>
+            <option value="100_USER_A">Alles Zahler</option>
+            <option value="100_USER_B">Alles andere Person</option>
+            <option value="CUSTOM">Nach Teilen…</option>
           </select>
+          <div class="split-parts" id="reviewParts" hidden>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+              <span class="split-parts-name" data-user="a" style="flex: 1; font-weight: 600;"></span>
+              <button type="button" class="btn-icon" data-user="a" data-step="-1" aria-label="Teil weniger">−</button>
+              <span class="split-parts-count" data-user="a" style="min-width: 24px; text-align: center; font-weight: 700;"></span>
+              <button type="button" class="btn-icon" data-user="a" data-step="1" aria-label="Teil mehr">+</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+              <span class="split-parts-name" data-user="b" style="flex: 1; font-weight: 600;"></span>
+              <button type="button" class="btn-icon" data-user="b" data-step="-1" aria-label="Teil weniger">−</button>
+              <span class="split-parts-count" data-user="b" style="min-width: 24px; text-align: center; font-weight: 700;"></span>
+              <button type="button" class="btn-icon" data-user="b" data-step="1" aria-label="Teil mehr">+</button>
+            </div>
+            <div class="split-parts-preview" style="margin-top: 10px; font-size: 13px; color: var(--text-secondary);"></div>
+          </div>
         </div>
 
         <!-- Itemized Items List -->
@@ -559,7 +592,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="settingUserB">Mitbewohner 2</label>
-            <input type="text" class="input-text" id="settingUserB" value="Mitbewohner">
+            <input type="text" class="input-text" id="settingUserB" value="David">
           </div>
         </div>
 

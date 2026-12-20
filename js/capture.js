@@ -193,34 +193,22 @@ function parseMockText(text) {
   };
 }
 
-function handleSaveManual() {
+let manualSplitEditor = null;
+
+async function handleSaveManual() {
   const title = document.getElementById('manualTitle').value.trim();
   const amount = parseFloat(document.getElementById('manualAmount').value);
   const date = document.getElementById('manualDate').value;
   const category = document.getElementById('manualCategory').value;
   const paidBy = document.getElementById('manualPayer').value;
-  const split = document.getElementById('manualSplit').value;
+  const split = readSplitMethod(manualSplitEditor);
 
   if (!title || isNaN(amount) || amount <= 0) {
     showToast('Bitte Titel und gültigen Betrag eingeben');
     return;
   }
 
-  const userA = appState.config.userA;
-  const userB = appState.config.userB;
-  let shareA = 0;
-  let shareB = 0;
-
-  if (split === '50_50') {
-    shareA = amount / 2;
-    shareB = amount / 2;
-  } else if (split === '100_USER_A') {
-    shareA = paidBy === userA ? amount : 0;
-    shareB = paidBy === userB ? amount : 0;
-  } else if (split === '100_USER_B') {
-    shareA = paidBy === userA ? 0 : amount;
-    shareB = paidBy === userB ? 0 : amount;
-  }
+  const { shareA, shareB } = computeShares(amount, paidBy, split);
 
   const txn = {
     id: 'txn_' + Date.now(),
@@ -249,19 +237,29 @@ function handleSaveManual() {
     store: title
   };
 
-  persistTransaction(txn, [item]);
+  const btn = document.getElementById('btnSaveManual');
+  btn.disabled = true;
+  const res = (await persistTransaction(txn, [item])) || { success: true };
+  btn.disabled = false;
+  if (!res.success) {
+    showToast(res.error || 'Speichern fehlgeschlagen');
+    return;
+  }
 
-  // Felder leeren & zu Tab 1 wechseln
   document.getElementById('manualTitle').value = '';
   document.getElementById('manualAmount').value = '';
   setTodayInDateFields(['manualDate']);
+  applySplitMethod(manualSplitEditor, '50_50');
   switchTab('tab-saldo');
   showToast('Ausgabe gespeichert!');
 }
 
 function switchCaptureMode(mode) {
   appState.activeInputMode = mode;
-  if (mode === 'manual') setTodayInDateFields(['manualDate']);
+  if (mode === 'manual') {
+    setTodayInDateFields(['manualDate']);
+    renderSplitEditor(manualSplitEditor);
+  }
   document.querySelectorAll('.segmented-control .segment-btn[data-mode]').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
   });
@@ -312,4 +310,5 @@ function initCaptureListeners() {
   document.getElementById('btnAnalyzeText').addEventListener('click', analyzeFreeText);
 
   document.getElementById('btnSaveManual').addEventListener('click', handleSaveManual);
+  manualSplitEditor = setupSplitEditor({ select: 'manualSplit', payer: 'manualPayer', amount: 'manualAmount', parts: 'manualParts' });
 }

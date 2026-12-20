@@ -1,3 +1,4 @@
+let reviewSplitEditor = null;
 
 function openReviewModal(parsedData) {
   const modal = document.getElementById('reviewModal');
@@ -6,12 +7,12 @@ function openReviewModal(parsedData) {
   const dateInput = document.getElementById('reviewDate');
   const categoryInput = document.getElementById('reviewCategory');
   const payerInput = document.getElementById('reviewPayer');
-  const splitInput = document.getElementById('reviewSplit');
 
   merchantInput.value = parsedData.merchant || 'Einkauf';
   totalInput.value = (Number(parsedData.totalAmount) || 0).toFixed(2);
   dateInput.value = parsedData.date || localDateStr();
-  categoryInput.value = parsedData.category || 'Lebensmittel';
+  const knownCategory = Array.from(categoryInput.options).some(opt => opt.value === parsedData.category);
+  categoryInput.value = knownCategory ? parsedData.category : 'Sonstiges';
 
   if (parsedData.suggestedPayer && (parsedData.suggestedPayer === appState.config.userA || parsedData.suggestedPayer === appState.config.userB)) {
     payerInput.value = parsedData.suggestedPayer;
@@ -19,7 +20,7 @@ function openReviewModal(parsedData) {
     payerInput.value = appState.config.activeUser;
   }
 
-  splitInput.value = parsedData.suggestedSplit || '50_50';
+  applySplitMethod(reviewSplitEditor, normalizeSuggestedSplit(parsedData.suggestedSplit, parsedData.customParts));
 
   appState.reviewItems = Array.isArray(parsedData.items) ? [...parsedData.items] : [];
   renderReviewItemsTable();
@@ -67,24 +68,13 @@ window.updateReviewItemPrice = (idx, val) => {
     const diff = newPrice - oldPrice;
     appState.reviewItems[idx].price = newPrice;
 
-    const totalInput = document.getElementById('reviewTotal');
-    if (totalInput) {
-      const currentTotal = parseFloat(totalInput.value) || 0;
-      const updatedTotal = Math.max(0, Math.round((currentTotal + diff) * 100) / 100);
-      totalInput.value = updatedTotal.toFixed(2);
-    }
+    adjustReviewTotal(diff);
   }
 };
 
 window.removeReviewItem = (idx) => {
   if (idx >= 0 && idx < appState.reviewItems.length) {
-    const removedPrice = Number(appState.reviewItems[idx].price) || 0;
-    const totalInput = document.getElementById('reviewTotal');
-    if (totalInput) {
-      const currentTotal = parseFloat(totalInput.value) || 0;
-      const newTotal = Math.max(0, Math.round((currentTotal - removedPrice) * 100) / 100);
-      totalInput.value = newTotal.toFixed(2);
-    }
+    adjustReviewTotal(-(Number(appState.reviewItems[idx].price) || 0));
     appState.reviewItems.splice(idx, 1);
     renderReviewItemsTable();
   }
@@ -98,37 +88,31 @@ function addReviewItemRow() {
     quantity: 1,
     category: document.getElementById('reviewCategory').value
   });
-  const totalInput = document.getElementById('reviewTotal');
-  if (totalInput) {
-    const currentTotal = parseFloat(totalInput.value) || 0;
-    totalInput.value = (currentTotal + newItemPrice).toFixed(2);
-  }
+  adjustReviewTotal(newItemPrice);
   renderReviewItemsTable();
+}
+
+function adjustReviewTotal(diff) {
+  const totalInput = document.getElementById('reviewTotal');
+  const currentTotal = parseFloat(totalInput.value) || 0;
+  totalInput.value = Math.max(0, Math.round((currentTotal + diff) * 100) / 100).toFixed(2);
+  renderSplitEditor(reviewSplitEditor);
 }
 
 async function handleConfirmSaveReview() {
   const merchant = document.getElementById('reviewMerchant').value.trim() || 'Einkauf';
-  const total = parseFloat(document.getElementById('reviewTotal').value) || 0;
+  const total = parseFloat(document.getElementById('reviewTotal').value);
   const date = document.getElementById('reviewDate').value || localDateStr();
   const category = document.getElementById('reviewCategory').value;
   const paidBy = document.getElementById('reviewPayer').value;
-  const split = document.getElementById('reviewSplit').value;
+  const split = readSplitMethod(reviewSplitEditor);
 
-  const userA = appState.config.userA;
-  const userB = appState.config.userB;
-  let shareA = 0;
-  let shareB = 0;
-
-  if (split === '50_50') {
-    shareA = total / 2;
-    shareB = total / 2;
-  } else if (split === '100_USER_A') {
-    shareA = paidBy === userA ? total : 0;
-    shareB = paidBy === userB ? total : 0;
-  } else if (split === '100_USER_B') {
-    shareA = paidBy === userA ? 0 : total;
-    shareB = paidBy === userB ? 0 : total;
+  if (isNaN(total) || total <= 0) {
+    showToast('Bitte gültigen Betrag eingeben');
+    return;
   }
+
+  const { shareA, shareB } = computeShares(total, paidBy, split);
 
   const txnId = 'txn_' + Date.now();
   const txn = {
@@ -158,8 +142,15 @@ async function handleConfirmSaveReview() {
     store: merchant
   }));
 
+  const btn = document.getElementById('btnConfirmSaveReview');
+  btn.disabled = true;
+  const res = (await persistTransaction(txn, items)) || { success: true };
+  btn.disabled = false;
+  if (!res.success) {
+    showToast(res.error || 'Speichern fehlgeschlagen');
+    return;
+  }
   closeReviewModal();
-  await persistTransaction(txn, items);
   switchTab('tab-saldo');
   showToast('Transaktion erfolgreich gespeichert! 🎉');
 }
@@ -169,4 +160,5 @@ function initReviewListeners() {
   document.getElementById('btnCancelReview').addEventListener('click', closeReviewModal);
   document.getElementById('btnConfirmSaveReview').addEventListener('click', handleConfirmSaveReview);
   document.getElementById('btnAddReviewItem').addEventListener('click', addReviewItemRow);
+  reviewSplitEditor = setupSplitEditor({ select: 'reviewSplit', payer: 'reviewPayer', amount: 'reviewTotal', parts: 'reviewParts' });
 }

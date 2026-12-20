@@ -9,15 +9,15 @@ const DEFAULT_CONFIG = {
   scriptUrl: '',
   secretToken: '',
   userA: 'Johannes',
-  userB: 'Mitbewohner',
+  userB: 'David',
   activeUser: 'Johannes',
   isDemo: true // Standardmäßig Demo, bis echte Apps Script URL konfiguriert ist
 };
 
 // Beispiel-Datensatz für Sofort-Funktionalität vor dem manuellen Setup
 const MOCK_DATA = {
-  config: { userA: 'Johannes', userB: 'Mitbewohner' },
-  balance: { netAmount: 18.45, userA: 'Johannes', userB: 'Mitbewohner' },
+  config: { userA: 'Johannes', userB: 'David' },
+  balance: { netAmount: 18.45, userA: 'Johannes', userB: 'David' },
   transactions: [
     {
       id: 'txn_mock_1',
@@ -37,7 +37,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-2),
       description: 'dm Drogeriemarkt',
       category: 'Haushalt/Drogerie',
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       amount: 15.90,
       splitMethod: '50_50',
       shareA: 7.95,
@@ -63,7 +63,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-10),
       description: 'Schuldenausgleich via PayPal',
       category: 'Ausgleich',
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       amount: 25.00,
       splitMethod: 'SETTLEMENT',
       shareA: 0,
@@ -119,7 +119,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Haushalt',
       date: getRelativeDateStr(-2),
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -131,7 +131,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Putzmittel',
       date: getRelativeDateStr(-2),
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -143,7 +143,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Haushalt',
       date: getRelativeDateStr(-2),
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -179,7 +179,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Kondimente',
       date: getRelativeDateStr(-20),
-      paidBy: 'Mitbewohner',
+      paidBy: 'David',
       store: 'Rewe City Schwabing'
     },
     {
@@ -214,7 +214,7 @@ let appState = {
   config: loadConfig(),
   transactions: [],
   items: [],
-  balance: { netAmount: 0, userA: 'Johannes', userB: 'Mitbewohner' },
+  balance: { netAmount: 0, userA: 'Johannes', userB: 'David' },
   activeTab: 'tab-saldo',
   activeInputMode: 'camera',
   activeTimeframe: 'this_month',

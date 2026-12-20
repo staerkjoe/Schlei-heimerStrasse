@@ -62,16 +62,6 @@ function getCategoryEmoji(category) {
   }
 }
 
-function getSplitShortLabel(splitMethod) {
-  switch (splitMethod) {
-    case '50_50': return '50 / 50';
-    case '100_USER_A': return '100% Zahler';
-    case '100_USER_B': return '100% Mitbewohner';
-    case 'SETTLEMENT': return 'Ausgleich';
-    default: return 'Individuell';
-  }
-}
-
 function showToast(message) {
   const toast = document.getElementById('toast');
   if (!toast) return;
