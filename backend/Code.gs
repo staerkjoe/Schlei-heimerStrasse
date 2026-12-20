@@ -17,6 +17,18 @@ const DEFAULT_USERS = {
   USER_B: 'David'
 };
 
+function payerKeyOf(value, userA, userB) {
+  const v = String(value);
+  if (v === 'A' || v === userA) return 'A';
+  if (v === 'B' || v === userB) return 'B';
+  return null;
+}
+
+function payerLabel(value, userA, userB) {
+  const key = payerKeyOf(value, userA, userB);
+  return key === 'A' ? userA : key === 'B' ? userB : String(value);
+}
+
 /**
  * HTTP GET - Status / Health Check
  */
@@ -160,7 +172,7 @@ function handleInit(payload) {
           date: formatDateString(row[1]),
           description: String(row[2]),
           category: String(row[3]),
-          paidBy: String(row[4]),
+          paidBy: payerKeyOf(row[4], userA, userB) || String(row[4]),
           amount: Number(row[5]) || 0,
           splitMethod: String(row[6]),
           shareA: row[7] === '' ? '' : Number(row[7]) || 0,
@@ -188,7 +200,7 @@ function handleInit(payload) {
           assignedTo: String(row[5] || 'GEMEINSAM'),
           category: String(row[6] || 'Sonstiges'),
           date: formatDateString(row[7]),
-          paidBy: String(row[8]),
+          paidBy: payerKeyOf(row[8], userA, userB) || String(row[8]),
           store: String(row[9] || ''),
           pantryCategory: pantryCategory
         });
@@ -225,20 +237,13 @@ function calculateBalance(transactions, userA, userB) {
   let netBalance = 0;
 
   transactions.forEach(t => {
+    const payer = payerKeyOf(t.paidBy, userA, userB);
+    if (!payer) return;
     if (t.type === 'SETTLEMENT') {
-      // Wenn User B gezahlt hat (an User A), sinkt User Bs Schuld:
-      if (t.paidBy === userB) {
-        netBalance -= t.amount;
-      } else if (t.paidBy === userA) {
-        netBalance += t.amount;
-      }
+      netBalance += payer === 'A' ? t.amount : -t.amount;
     } else {
       const shareOrHalf = v => (v === '' || v === undefined || v === null) ? t.amount / 2 : Number(v) || 0;
-      if (t.paidBy === userA) {
-        netBalance += shareOrHalf(t.shareB);
-      } else if (t.paidBy === userB) {
-        netBalance -= shareOrHalf(t.shareA);
-      }
+      netBalance += payer === 'A' ? shareOrHalf(t.shareB) : -shareOrHalf(t.shareA);
     }
   });
 
@@ -413,6 +418,10 @@ function handleSaveTransaction(payload) {
     return createJsonResponse({ success: false, error: 'Ungültige Transaktionsdaten' }, 400);
   }
 
+  const scriptProps = PropertiesService.getScriptProperties();
+  const paidBy = payerKeyOf(t.paidBy,
+    scriptProps.getProperty('USER_A') || DEFAULT_USERS.USER_A,
+    scriptProps.getProperty('USER_B') || DEFAULT_USERS.USER_B) || String(t.paidBy);
   const id = t.id || ('txn_' + Utilities.getUuid());
   const now = Utilities.formatDate(new Date(), 'Europe/Berlin', "yyyy-MM-dd'T'HH:mm:ss");
   const date = t.date || Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd');
@@ -424,7 +433,7 @@ function handleSaveTransaction(payload) {
     date,
     t.description || (type === 'SETTLEMENT' ? 'Schuldenausgleich' : 'Einkauf'),
     t.category || (type === 'SETTLEMENT' ? 'Ausgleich' : 'Sonstiges'),
-    t.paidBy,
+    paidBy,
     Number(t.amount) || 0,
     t.splitMethod || '50_50',
     Number(t.shareA) || 0,
@@ -448,7 +457,7 @@ function handleSaveTransaction(payload) {
         item.assignedTo || 'GEMEINSAM',
         item.category || t.category || 'Sonstiges',
         date,
-        t.paidBy,
+        paidBy,
         t.description || '',
         item.pantryCategory === null ? 'KEINE' : (item.pantryCategory || '')
       ]);
@@ -526,7 +535,7 @@ function handleAskBot(payload) {
   if (transSheet && transSheet.getLastRow() > 1) {
     const data = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, 11).getValues();
     data.forEach(r => {
-      transSummary.push(`${r[1]}: ${r[2]} (${r[3]}), Betrag: ${r[5]}€, gezahlt von: ${r[4]}, Typ: ${r[9]}`);
+      transSummary.push(`${r[1]}: ${r[2]} (${r[3]}), Betrag: ${r[5]}€, gezahlt von: ${payerLabel(r[4], userA, userB)}, Typ: ${r[9]}`);
     });
   }
 
@@ -534,7 +543,7 @@ function handleAskBot(payload) {
   if (itemsSheet && itemsSheet.getLastRow() > 1) {
     const data = itemsSheet.getRange(2, 1, itemsSheet.getLastRow() - 1, 10).getValues();
     data.forEach(r => {
-      itemsSummary.push(`${r[7]}: ${r[2]} - ${r[4]}€ (${r[9] || 'Laden'}, gezahlt von ${r[8]})`);
+      itemsSummary.push(`${r[7]}: ${r[2]} - ${r[4]}€ (${r[9] || 'Laden'}, gezahlt von ${payerLabel(r[8], userA, userB)})`);
     });
   }
 
