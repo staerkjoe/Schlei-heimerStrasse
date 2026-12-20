@@ -122,3 +122,14 @@ test('doppelte Server-Zeilen mit gleicher ID erscheinen einmal', () => {
   const merged = app.mergePending([tx('z'), tx('z')], []);
   assert.equal(merged.transactions.length, 1);
 });
+
+test('erneutes Einreihen während des Sendens geht nicht verloren', async () => {
+  const server = makeServer();
+  const { app } = load(server);
+  app.enqueueCreate(tx('r'), []);
+  const flushing = app.flushQueue();
+  app.enqueueCreate(tx('r'), []);
+  await flushing;
+  await app.flushQueue();
+  assert.equal(app.isPending('r'), false);
+});

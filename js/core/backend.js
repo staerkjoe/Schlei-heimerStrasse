@@ -19,6 +19,12 @@ function setSyncStatus(kind) {
 
 const QUEUE_KEY = 'wg_kasse_queue_v1';
 let flushPromise = null;
+let seqCounter = 0;
+
+function nextSeq() {
+  seqCounter += 1;
+  return Date.now() * 1000 + (seqCounter % 1000);
+}
 
 function loadQueue() {
   try {
@@ -34,8 +40,10 @@ function saveQueue(queue) {
 }
 
 function enqueueCreate(txn, items) {
-  const queue = loadQueue().filter(op => !(op.type === 'create' && op.txn.id === txn.id));
-  queue.push({ type: 'create', txn: txn, items: items || [], attempted: false });
+  const all = loadQueue();
+  const previous = all.find(op => op.type === 'create' && op.txn.id === txn.id);
+  const queue = all.filter(op => op !== previous && !(op.type === 'create' && op.txn.id === txn.id));
+  queue.push({ type: 'create', txn: txn, items: items || [], attempted: !!(previous && previous.attempted), seq: nextSeq() });
   saveQueue(queue);
 }
 
@@ -43,7 +51,7 @@ function enqueueDelete(id) {
   const queue = loadQueue();
   const pending = queue.find(op => op.type === 'create' && op.txn.id === id);
   const rest = queue.filter(op => !((op.type === 'create' && op.txn.id === id) || (op.type === 'delete' && op.id === id)));
-  if (!pending || pending.attempted) rest.push({ type: 'delete', id: id });
+  if (!pending || pending.attempted) rest.push({ type: 'delete', id: id, seq: nextSeq() });
   saveQueue(rest);
 }
 
@@ -68,13 +76,23 @@ async function sendQueuedOps() {
     } catch (e) {
       return { success: false, error: e.message };
     }
-    saveQueue(loadQueue().filter(q => !(q.type === op.type && (q.type === 'create' ? q.txn.id === op.txn.id : q.id === op.id))));
+    saveQueue(loadQueue().filter(q => q.seq !== op.seq));
   }
 }
 
 function flushQueue() {
   if (!flushPromise) {
-    flushPromise = sendQueuedOps().finally(() => { flushPromise = null; });
+    flushPromise = (async () => {
+      try {
+        let res;
+        do {
+          res = await sendQueuedOps();
+        } while (res.success && loadQueue().length > 0);
+        return res;
+      } finally {
+        flushPromise = null;
+      }
+    })();
   }
   return flushPromise;
 }
