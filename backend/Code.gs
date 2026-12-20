@@ -17,15 +17,23 @@ const DEFAULT_USERS = {
   USER_B: 'David'
 };
 
-function payerKeyOf(value, userA, userB) {
+function loadFormerNames(scriptProps) {
+  const list = property => String(scriptProps.getProperty(property) || '')
+    .split(',').map(name => name.trim()).filter(Boolean);
+  return { A: list('USER_A_FORMER'), B: list('USER_B_FORMER') };
+}
+
+function payerKeyOf(value, userA, userB, former) {
   const v = String(value);
   if (v === 'A' || v === userA) return 'A';
   if (v === 'B' || v === userB) return 'B';
+  if (former && former.A.includes(v)) return 'A';
+  if (former && former.B.includes(v)) return 'B';
   return null;
 }
 
-function payerLabel(value, userA, userB) {
-  const key = payerKeyOf(value, userA, userB);
+function payerLabel(value, userA, userB, former) {
+  const key = payerKeyOf(value, userA, userB, former);
   return key === 'A' ? userA : key === 'B' ? userB : String(value);
 }
 
@@ -158,6 +166,7 @@ function handleInit(payload) {
 
   const userA = scriptProps.getProperty('USER_A') || DEFAULT_USERS.USER_A;
   const userB = scriptProps.getProperty('USER_B') || DEFAULT_USERS.USER_B;
+  const former = loadFormerNames(scriptProps);
 
   const transSheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
   const itemsSheet = ss.getSheetByName(SHEET_NAMES.ITEMS);
@@ -172,7 +181,7 @@ function handleInit(payload) {
           date: formatDateString(row[1]),
           description: String(row[2]),
           category: String(row[3]),
-          paidBy: payerKeyOf(row[4], userA, userB) || String(row[4]),
+          paidBy: payerKeyOf(row[4], userA, userB, former) || String(row[4]),
           amount: Number(row[5]) || 0,
           splitMethod: String(row[6]),
           shareA: row[7] === '' ? '' : Number(row[7]) || 0,
@@ -200,7 +209,7 @@ function handleInit(payload) {
           assignedTo: String(row[5] || 'GEMEINSAM'),
           category: String(row[6] || 'Sonstiges'),
           date: formatDateString(row[7]),
-          paidBy: payerKeyOf(row[8], userA, userB) || String(row[8]),
+          paidBy: payerKeyOf(row[8], userA, userB, former) || String(row[8]),
           store: String(row[9] || ''),
           pantryCategory: pantryCategory
         });
@@ -213,7 +222,7 @@ function handleInit(payload) {
   items.sort((a, b) => new Date(b.date) - new Date(a.date));
 
   // Saldo berechnen: positiv = User B schuldet User A; negativ = User A schuldet User B
-  const balance = calculateBalance(transactions, userA, userB);
+  const balance = calculateBalance(transactions, userA, userB, former);
 
   return createJsonResponse({
     success: true,
@@ -230,14 +239,14 @@ function handleInit(payload) {
 /**
  * Berechnet den Saldo centgenau
  */
-function calculateBalance(transactions, userA, userB) {
+function calculateBalance(transactions, userA, userB, former) {
   // Saldo aus Sicht von User A:
   // > 0: User B schuldet User A
   // < 0: User A schuldet User B
   let netBalance = 0;
 
   transactions.forEach(t => {
-    const payer = payerKeyOf(t.paidBy, userA, userB);
+    const payer = payerKeyOf(t.paidBy, userA, userB, former);
     if (!payer) return;
     if (t.type === 'SETTLEMENT') {
       netBalance += payer === 'A' ? t.amount : -t.amount;
@@ -421,7 +430,8 @@ function handleSaveTransaction(payload) {
   const scriptProps = PropertiesService.getScriptProperties();
   const paidBy = payerKeyOf(t.paidBy,
     scriptProps.getProperty('USER_A') || DEFAULT_USERS.USER_A,
-    scriptProps.getProperty('USER_B') || DEFAULT_USERS.USER_B) || String(t.paidBy);
+    scriptProps.getProperty('USER_B') || DEFAULT_USERS.USER_B,
+    loadFormerNames(scriptProps)) || String(t.paidBy);
   const id = t.id || ('txn_' + Utilities.getUuid());
   const now = Utilities.formatDate(new Date(), 'Europe/Berlin', "yyyy-MM-dd'T'HH:mm:ss");
   const date = t.date || Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd');
@@ -525,6 +535,7 @@ function handleAskBot(payload) {
 
   const userA = scriptProps.getProperty('USER_A') || DEFAULT_USERS.USER_A;
   const userB = scriptProps.getProperty('USER_B') || DEFAULT_USERS.USER_B;
+  const former = loadFormerNames(scriptProps);
 
   // Kontext aus Sheets laden
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -535,7 +546,7 @@ function handleAskBot(payload) {
   if (transSheet && transSheet.getLastRow() > 1) {
     const data = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, 11).getValues();
     data.forEach(r => {
-      transSummary.push(`${r[1]}: ${r[2]} (${r[3]}), Betrag: ${r[5]}€, gezahlt von: ${payerLabel(r[4], userA, userB)}, Typ: ${r[9]}`);
+      transSummary.push(`${r[1]}: ${r[2]} (${r[3]}), Betrag: ${r[5]}€, gezahlt von: ${payerLabel(r[4], userA, userB, former)}, Typ: ${r[9]}`);
     });
   }
 
@@ -543,7 +554,7 @@ function handleAskBot(payload) {
   if (itemsSheet && itemsSheet.getLastRow() > 1) {
     const data = itemsSheet.getRange(2, 1, itemsSheet.getLastRow() - 1, 10).getValues();
     data.forEach(r => {
-      itemsSummary.push(`${r[7]}: ${r[2]} - ${r[4]}€ (${r[9] || 'Laden'}, gezahlt von ${payerLabel(r[8], userA, userB)})`);
+      itemsSummary.push(`${r[7]}: ${r[2]} - ${r[4]}€ (${r[9] || 'Laden'}, gezahlt von ${payerLabel(r[8], userA, userB, former)})`);
     });
   }
 

@@ -288,7 +288,7 @@ function loadCachedOrInitialData() {
       const data = JSON.parse(cached);
       appState.transactions = (data.transactions || []).map(withPayerKey);
       appState.items = (data.items || []).map(withPayerKey);
-      appState.balance = data.balance || calculateBalanceLocally(appState.transactions);
+      appState.balance = calculateBalanceLocally(appState.transactions);
       return;
     } catch (e) {
       console.warn('Cache ungültig:', e);

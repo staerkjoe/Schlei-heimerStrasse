@@ -75,6 +75,19 @@ test('nach dem Umbenennen werden Zeilen mit früheren Namen weiter zugeordnet', 
   assert.deepEqual(JSON.parse(JSON.stringify(app.appState.config.formerNames)), { A: ['Johannes', 'Jo'], B: ['David'] });
 });
 
+test('Warteschlangen-Einträge alter Versionen werden mit Schlüssel gesendet', async () => {
+  const app = loadApp({
+    ...legacyStorage(),
+    wg_kasse_queue_v1: JSON.stringify([{ type: 'create', seq: 1, txn: { ...legacyRows[1] }, items: [{ id: 'i2', paidBy: 'David' }] }])
+  });
+  rename(app, 'Jo', 'Dave');
+  const sent = [];
+  app.callBackend = async (action, payload) => { sent.push(JSON.parse(JSON.stringify(payload))); return { success: true }; };
+  await app.sendQueuedOps();
+  assert.equal(sent[0].transaction.paidBy, 'B');
+  assert.equal(sent[0].items[0].paidBy, 'B');
+});
+
 test('Konfiguration mit Namen als aktivem Nutzer wird zu Schlüssel migriert', () => {
   const app = loadApp({ wg_kasse_config_v1: JSON.stringify({ userA: 'Jo', userB: 'Dave', activeUser: 'Dave' }) });
   assert.equal(app.appState.config.activeUser, 'B');
@@ -106,6 +119,10 @@ test('Backend: calculateBalance liest Namen und Schlüssel gleich', () => {
     assert.equal(sandbox.calculateBalance(rows, 'Johannes', 'David').netAmount, legacyNet);
   }
   assert.equal(sandbox.calculateBalance(asKeys, 'Jo', 'Dave').netAmount, legacyNet);
+  const props = { getProperty: k => ({ USER_A_FORMER: 'Johannes, Jojo', USER_B_FORMER: 'David' })[k] ?? null };
+  const former = sandbox.loadFormerNames(props);
+  assert.equal(sandbox.calculateBalance(legacyRows, 'Jo', 'Dave', former).netAmount, legacyNet);
+  assert.equal(sandbox.payerKeyOf('Jojo', 'Jo', 'Dave', former), 'A');
   assert.equal(sandbox.payerKeyOf('Fremd', 'Jo', 'Dave'), null);
   assert.equal(sandbox.payerLabel('B', 'Jo', 'Dave'), 'Dave');
 });
