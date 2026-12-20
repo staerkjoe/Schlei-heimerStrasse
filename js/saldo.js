@@ -126,6 +126,7 @@ function renderTransactions() {
     return;
   }
 
+  const pendingIds = new Set(loadQueue().filter(op => op.type === 'create').map(op => op.txn.id));
   listEl.innerHTML = txs.map(t => {
     const isSettlement = t.type === 'SETTLEMENT';
     const icon = isSettlement ? '🤝' : getCategoryEmoji(t.category);
@@ -137,7 +138,7 @@ function renderTransactions() {
         <div class="txn-left">
           <div class="txn-icon ${isSettlement ? 'settlement' : ''}">${icon}</div>
           <div class="txn-info">
-            <div class="txn-title">${escapeHtml(t.description || 'Einkauf')}</div>
+            <div class="txn-title">${escapeHtml(t.description || 'Einkauf')}${pendingIds.has(t.id) ? ' <span class="txn-pending" style="font-size:11px;color:#f59e0b;font-weight:600;">⏳ ausstehend</span>' : ''}</div>
             <div class="txn-meta">
               <span>${dateFormatted}</span>
               <span>•</span>
@@ -285,31 +286,9 @@ async function handleDeleteCurrentTxn() {
   }
 
   const id = currentDetailTxnId;
-  const btn = document.getElementById('btnDeleteTxn');
-  btn.disabled = true;
-  const res = await deleteTransactionRemote(id);
-  btn.disabled = false;
-  if (!res.success) {
-    showToast('Löschen fehlgeschlagen: ' + (res.error || 'Serverfehler'));
-    return;
-  }
-
   closeDetailModal();
-  appState.transactions = appState.transactions.filter(t => t.id !== id);
-  appState.items = appState.items.filter(it => it.transactionId !== id);
-  saveCache();
-  renderApp();
-  showToast('Transaktion gelöscht');
-}
-
-async function deleteTransactionRemote(id) {
-  if (appState.config.isDemo || !appState.config.scriptUrl) return { success: true };
-  try {
-    const res = await callBackend('deleteTransaction', { id: id });
-    return res && res.success ? { success: true } : { success: false, error: res && res.error };
-  } catch (e) {
-    return { success: false, error: e.message };
-  }
+  const res = await deleteTransaction(id);
+  showToast(res.success ? 'Transaktion gelöscht' : 'Gelöscht, wird synchronisiert sobald das Netz wieder da ist');
 }
 
 function initSaldoListeners() {

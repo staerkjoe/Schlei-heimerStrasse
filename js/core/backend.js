@@ -17,37 +17,137 @@ function setSyncStatus(kind) {
   if (statusText) statusText.textContent = status.text;
 }
 
+const QUEUE_KEY = 'wg_kasse_queue_v1';
+let flushPromise = null;
+
+function loadQueue() {
+  try {
+    const q = JSON.parse(localStorage.getItem(QUEUE_KEY));
+    return Array.isArray(q) ? q : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveQueue(queue) {
+  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+}
+
+function enqueueCreate(txn, items) {
+  const queue = loadQueue().filter(op => !(op.type === 'create' && op.txn.id === txn.id));
+  queue.push({ type: 'create', txn: txn, items: items || [], attempted: false });
+  saveQueue(queue);
+}
+
+function enqueueDelete(id) {
+  const queue = loadQueue();
+  const pending = queue.find(op => op.type === 'create' && op.txn.id === id);
+  const rest = queue.filter(op => !((op.type === 'create' && op.txn.id === id) || (op.type === 'delete' && op.id === id)));
+  if (!pending || pending.attempted) rest.push({ type: 'delete', id: id });
+  saveQueue(rest);
+}
+
+function isPending(id) {
+  return loadQueue().some(op => (op.type === 'create' ? op.txn.id : op.id) === id);
+}
+
+async function sendQueuedOps() {
+  for (;;) {
+    const queue = loadQueue();
+    if (queue.length === 0) return { success: true };
+    const op = queue[0];
+    try {
+      if (op.type === 'create') {
+        op.attempted = true;
+        saveQueue(queue);
+      }
+      const res = op.type === 'create'
+        ? await callBackend('saveTransaction', { transaction: op.txn, items: op.items })
+        : await callBackend('deleteTransaction', { id: op.id });
+      if (!res || !res.success) throw new Error((res && res.error) || 'Serverfehler beim Speichern');
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+    saveQueue(loadQueue().filter(q => !(q.type === op.type && (q.type === 'create' ? q.txn.id === op.txn.id : q.id === op.id))));
+  }
+}
+
+function flushQueue() {
+  if (!flushPromise) {
+    flushPromise = sendQueuedOps().finally(() => { flushPromise = null; });
+  }
+  return flushPromise;
+}
+
+function mergePending(serverTransactions, serverItems) {
+  const queue = loadQueue();
+  const deleted = new Set(queue.filter(op => op.type === 'delete').map(op => op.id));
+  const seen = new Set();
+  const transactions = serverTransactions.filter(t => {
+    if (deleted.has(t.id) || seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+  const items = serverItems.filter(it => !deleted.has(it.transactionId));
+  queue.filter(op => op.type === 'create' && !seen.has(op.txn.id)).reverse().forEach(op => {
+    transactions.unshift(op.txn);
+    items.unshift(...op.items);
+  });
+  return { transactions, items };
+}
+
+function applyServerData(res) {
+  const merged = mergePending(res.transactions || [], res.items || []);
+  appState.transactions = merged.transactions;
+  appState.items = merged.items;
+  appState.balance = calculateBalanceLocally(appState.transactions);
+}
+
 async function persistTransaction(txn, items) {
+  appState.transactions = appState.transactions.filter(t => t.id !== txn.id);
   appState.transactions.unshift(txn);
   if (Array.isArray(items) && items.length > 0) {
+    appState.items = appState.items.filter(it => it.transactionId !== txn.id);
     appState.items.unshift(...items);
   }
+  const queued = !appState.config.isDemo && !!appState.config.scriptUrl;
   try {
-    if (!appState.config.isDemo) saveCache();
+    if (!appState.config.isDemo) {
+      if (queued) enqueueCreate(txn, items);
+      saveCache();
+    }
     renderApp();
   } catch (e) {
     console.error('Lokales Speichern fehlgeschlagen:', e);
     return { success: false, error: e.message };
   }
 
-  if (appState.config.isDemo || !appState.config.scriptUrl) {
-    return { success: true };
-  }
+  if (!queued) return { success: true };
 
-  try {
-    const res = await callBackend('saveTransaction', {
-      transaction: txn,
-      items: items
-    });
-    if (!res.success) throw new Error(res.error || 'Serverfehler beim Speichern');
-    setSyncStatus('online');
-    return { success: true };
-  } catch (e) {
-    console.error('Backend Save Error:', e);
+  const res = await flushQueue();
+  renderApp();
+  if (!res.success) {
+    console.error('Backend Save Error:', res.error);
     setSyncStatus('offline');
-    showToast('Konnte nicht mit Google Sheets synchronisieren: ' + e.message);
-    return { success: false, error: e.message };
+    showToast('Konnte nicht mit Google Sheets synchronisieren: ' + res.error);
+    return { success: false, error: res.error };
   }
+  setSyncStatus('online');
+  return { success: true };
+}
+
+async function deleteTransaction(id) {
+  appState.transactions = appState.transactions.filter(t => t.id !== id);
+  appState.items = appState.items.filter(it => it.transactionId !== id);
+  const queued = !appState.config.isDemo && !!appState.config.scriptUrl;
+  if (queued) enqueueDelete(id);
+  if (!appState.config.isDemo) saveCache();
+  renderApp();
+  if (!queued) return { success: true };
+  const res = await flushQueue();
+  setSyncStatus(res.success ? 'online' : 'offline');
+  renderApp();
+  return res;
 }
 
 async function callBackend(action, payload) {
