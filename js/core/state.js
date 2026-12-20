@@ -10,6 +10,8 @@ const DEFAULT_CONFIG = {
   secretToken: '',
   userA: 'Johannes',
   userB: 'David',
+  paypalA: '',
+  paypalB: '',
   activeUser: 'A',
   formerNames: { A: [], B: [] },
   isDemo: true // Standardmäßig Demo, bis echte Apps Script URL konfiguriert ist

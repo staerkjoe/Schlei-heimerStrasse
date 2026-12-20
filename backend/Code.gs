@@ -81,6 +81,9 @@ function doPost(e) {
       case 'saveTransaction':
         return handleSaveTransaction(payload);
 
+      case 'saveConfig':
+        return handleSaveConfig(payload);
+
       case 'deleteTransaction':
         return handleDeleteTransaction(payload);
 
@@ -228,12 +231,62 @@ function handleInit(payload) {
     success: true,
     config: {
       userA: userA,
-      userB: userB
+      userB: userB,
+      paypalA: readConfigValue(ss, 'PAYPAL_A'),
+      paypalB: readConfigValue(ss, 'PAYPAL_B')
     },
     balance: balance,
     transactions: transactions.slice(0, 150),
     items: items.slice(0, 300)
   });
+}
+
+function normalizePaypalName(value) {
+  let text = String(value == null ? '' : value).trim();
+  const match = text.match(/paypal\.me\/([^\/?#\s]+)/i);
+  if (match) text = match[1];
+  return text.replace(/[^A-Za-z0-9]/g, '');
+}
+
+function readConfigValue(ss, key) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  if (!sheet || sheet.getLastRow() < 2) return '';
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i][0] === key) return String(rows[i][1] || '');
+  }
+  return '';
+}
+
+function writeConfigValue(ss, key, value) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const keys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i][0] === key) {
+        sheet.getRange(i + 2, 2).setValue(value);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, value]);
+}
+
+function handleSaveConfig(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    ['paypalA', 'paypalB'].forEach(field => {
+      if (typeof payload[field] === 'string') {
+        writeConfigValue(ss, field === 'paypalA' ? 'PAYPAL_A' : 'PAYPAL_B', normalizePaypalName(payload[field]));
+      }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  return createJsonResponse({ success: true });
 }
 
 /**
