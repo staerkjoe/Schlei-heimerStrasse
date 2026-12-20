@@ -14,7 +14,7 @@ const SHEET_NAMES = {
 
 const DEFAULT_USERS = {
   USER_A: 'Johannes',
-  USER_B: 'Mitbewohner'
+  USER_B: 'David'
 };
 
 /**
@@ -161,8 +161,8 @@ function handleInit(payload) {
           paidBy: String(row[4]),
           amount: Number(row[5]) || 0,
           splitMethod: String(row[6]),
-          shareA: Number(row[7]) || 0,
-          shareB: Number(row[8]) || 0,
+          shareA: row[7] === '' ? '' : Number(row[7]) || 0,
+          shareB: row[8] === '' ? '' : Number(row[8]) || 0,
           type: String(row[9] || 'EXPENSE'),
           createdAt: formatDateString(row[10])
         });
@@ -228,13 +228,11 @@ function calculateBalance(transactions, userA, userB) {
         netBalance += t.amount;
       }
     } else {
-      // Normale EXPENSE
+      const shareOrHalf = v => (v === '' || v === undefined || v === null) ? t.amount / 2 : Number(v) || 0;
       if (t.paidBy === userA) {
-        // User A hat gezahlt, User B schuldet shareB
-        netBalance += (t.shareB || 0);
+        netBalance += shareOrHalf(t.shareB);
       } else if (t.paidBy === userB) {
-        // User B hat gezahlt, User A schuldet shareA
-        netBalance -= (t.shareA || 0);
+        netBalance -= shareOrHalf(t.shareA);
       }
     }
   });
@@ -279,6 +277,7 @@ JSON Schema:
   "category": "Eine von: Lebensmittel, Restaurant/Café, Haushalt/Drogerie, Freizeit/Bar, Sonstiges",
   "suggestedPayer": "${userA}" oder "${userB}" (falls im Text genannt, sonst "${userA}"),
   "suggestedSplit": "50_50", "100_USER_A", "100_USER_B" oder "CUSTOM",
+  "customParts": { "a": Teile von "${userA}" als ganze Zahl, "b": Teile von "${userB}" als ganze Zahl } oder null,
   "items": [
     {
       "name": "Präziser Produktname auf Deutsch (z.B. Olivenöl Extra Vergine, Bio-Hafermilch, Toilettenpapier)",
@@ -301,7 +300,12 @@ Regeln:
    - Verstehe relative Datumsangaben (gestern, vorgestern).
    - Ordne den Zahler "${userA}" oder "${userB}" zu.
    - Falls keine Einzelartikel genannt sind, erstelle einen Eintrag in "items" mit der Gesamtsumme.
-6. Antworte NUR im reinen JSON-Format ohne Markdown-Backticks (\`\`\`json).`;
+6. Aufteilung ("suggestedSplit"), Standard ist "50_50":
+   - "100_USER_A": Der Zahler trägt die Kosten allein (z.B. "nur für mich").
+   - "100_USER_B": Die andere Person trägt die Kosten allein (z.B. "war nur für ${userB}", wenn ${userA} gezahlt hat).
+   - "CUSTOM": Ungleiche Aufteilung nach Teilen, dann "customParts" setzen, z.B. "${userA} 3 Teile, ${userB} 1 Teil" oder "75/25" → {"a": 3, "b": 1}. Kürze auf kleine ganze Zahlen (höchstens 99), mindestens eine Zahl > 0.
+   - Bei allen anderen Werten ist "customParts" null.
+7. Antworte NUR im reinen JSON-Format ohne Markdown-Backticks (\`\`\`json).`;
 
   let geminiParts = [];
 

@@ -1,7 +1,7 @@
 
 function calculateBalanceLocally(transactions) {
   const userA = appState.config.userA || 'Johannes';
-  const userB = appState.config.userB || 'Mitbewohner';
+  const userB = appState.config.userB || 'David';
 
   let netBalance = 0; // > 0: userB schuldet userA; < 0: userA schuldet userB
 
@@ -14,8 +14,7 @@ function calculateBalanceLocally(transactions) {
         netBalance += amount;
       }
     } else {
-      const shareA = Number(t.shareA) || (amount / 2);
-      const shareB = Number(t.shareB) || (amount / 2);
+      const { shareA, shareB } = storedShares(t);
 
       if (t.paidBy === userA) {
         netBalance += shareB;
@@ -97,13 +96,9 @@ function renderSaldo() {
 
   thisMonthTxs.forEach(t => {
     if (t.type !== 'SETTLEMENT') {
-      const amount = Number(t.amount) || 0;
-      monthlyTotal += amount;
-      if (activeUser === userA) {
-        myShareTotal += (Number(t.shareA) || (amount / 2));
-      } else {
-        myShareTotal += (Number(t.shareB) || (amount / 2));
-      }
+      const { shareA, shareB } = storedShares(t);
+      monthlyTotal += Number(t.amount) || 0;
+      myShareTotal += activeUser === userA ? shareA : shareB;
     }
   });
 
@@ -138,7 +133,7 @@ function renderTransactions() {
     const amountFormatted = formatEuro(t.amount);
 
     return `
-      <div class="txn-card" onclick="openDetailModal('${t.id}')">
+      <div class="txn-card" data-txn-id="${escapeHtml(t.id)}">
         <div class="txn-left">
           <div class="txn-icon ${isSettlement ? 'settlement' : ''}">${icon}</div>
           <div class="txn-info">
@@ -152,7 +147,7 @@ function renderTransactions() {
         </div>
         <div class="txn-right">
           <div class="txn-amount ${isSettlement ? 'saldo-positive' : ''}">${isSettlement ? '' : ''}${amountFormatted}</div>
-          <div class="txn-share">${isSettlement ? 'Ausgleich' : getSplitShortLabel(t.splitMethod)}</div>
+          <div class="txn-share">${isSettlement ? 'Ausgleich' : escapeHtml(getSplitShortLabel(t.splitMethod, t.paidBy))}</div>
         </div>
       </div>
     `;
@@ -234,7 +229,7 @@ async function handleConfirmSettle() {
 
 let currentDetailTxnId = null;
 
-window.openDetailModal = (txnId) => {
+function openDetailModal(txnId) {
   currentDetailTxnId = txnId;
   const txn = appState.transactions.find(t => t.id === txnId);
   if (!txn) return;
@@ -256,7 +251,7 @@ window.openDetailModal = (txnId) => {
       </div>
       <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-top: 4px;">
         <span>Aufteilung</span>
-        <span>${isSettlement ? 'Schuldenausgleich' : getSplitShortLabel(txn.splitMethod)}</span>
+        <span>${isSettlement ? 'Schuldenausgleich' : escapeHtml(getSplitShortLabel(txn.splitMethod, txn.paidBy))}</span>
       </div>
     </div>
 
@@ -274,7 +269,7 @@ window.openDetailModal = (txnId) => {
   `;
 
   modal.classList.add('open');
-};
+}
 
 function closeDetailModal() {
   const modal = document.getElementById('detailModal');
@@ -290,27 +285,39 @@ async function handleDeleteCurrentTxn() {
   }
 
   const id = currentDetailTxnId;
-  closeDetailModal();
+  const btn = document.getElementById('btnDeleteTxn');
+  btn.disabled = true;
+  const res = await deleteTransactionRemote(id);
+  btn.disabled = false;
+  if (!res.success) {
+    showToast('Löschen fehlgeschlagen: ' + (res.error || 'Serverfehler'));
+    return;
+  }
 
-  // Lokal entfernen
+  closeDetailModal();
   appState.transactions = appState.transactions.filter(t => t.id !== id);
   appState.items = appState.items.filter(it => it.transactionId !== id);
   saveCache();
   renderApp();
-
-  // Backend synchronisieren
-  if (!appState.config.isDemo && appState.config.scriptUrl) {
-    try {
-      await callBackend('deleteTransaction', { id: id });
-    } catch (e) {
-      console.warn('Löschen auf Backend fehlgeschlagen:', e);
-    }
-  }
-
   showToast('Transaktion gelöscht');
 }
 
+async function deleteTransactionRemote(id) {
+  if (appState.config.isDemo || !appState.config.scriptUrl) return { success: true };
+  try {
+    const res = await callBackend('deleteTransaction', { id: id });
+    return res && res.success ? { success: true } : { success: false, error: res && res.error };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
 function initSaldoListeners() {
+  document.getElementById('transactionList').addEventListener('click', e => {
+    const card = e.target.closest('.txn-card');
+    if (card) openDetailModal(card.dataset.txnId);
+  });
+
   document.getElementById('btnOpenSettle').addEventListener('click', openSettleModal);
   document.getElementById('btnCloseSettle').addEventListener('click', closeSettleModal);
   document.getElementById('btnCancelSettle').addEventListener('click', closeSettleModal);
