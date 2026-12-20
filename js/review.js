@@ -142,12 +142,15 @@ async function handleConfirmSaveReview() {
     store: merchant
   }));
 
-  closeReviewModal();
+  const btn = document.getElementById('btnConfirmSaveReview');
+  btn.disabled = true;
   const res = (await persistTransaction(txn, items)) || { success: true };
+  btn.disabled = false;
   if (!res.success) {
     showToast(res.error || 'Speichern fehlgeschlagen');
     return;
   }
+  closeReviewModal();
   switchTab('tab-saldo');
   showToast('Transaktion erfolgreich gespeichert! 🎉');
 }

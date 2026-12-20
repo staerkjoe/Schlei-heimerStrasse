@@ -99,7 +99,7 @@ function setupSplitEditor(ids) {
 function applySplitMethod(editor, splitMethod) {
   const split = parseSplitMethod(splitMethod) || { kind: '50_50' };
   editor.select.value = split.kind;
-  if (split.kind === 'CUSTOM') editor.counts = { a: split.a, b: split.b };
+  editor.counts = split.kind === 'CUSTOM' ? { a: split.a, b: split.b } : { a: 1, b: 1 };
   renderSplitEditor(editor);
 }
 

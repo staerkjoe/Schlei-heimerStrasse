@@ -249,7 +249,7 @@ async function handleSaveManual() {
   document.getElementById('manualTitle').value = '';
   document.getElementById('manualAmount').value = '';
   setTodayInDateFields(['manualDate']);
-  renderSplitEditor(manualSplitEditor);
+  applySplitMethod(manualSplitEditor, '50_50');
   switchTab('tab-saldo');
   showToast('Ausgabe gespeichert!');
 }
