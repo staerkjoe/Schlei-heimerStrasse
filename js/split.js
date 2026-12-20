@@ -22,14 +22,9 @@ function normalizeSuggestedSplit(suggestedSplit, customParts) {
   return parseSplitMethod(suggestedSplit) ? suggestedSplit : '50_50';
 }
 
-function otherUser(name) {
-  const { userA, userB } = appState.config;
-  return name === userA ? userB : userA;
-}
-
 function computeShares(amount, paidBy, splitMethod) {
   const total = Number(amount) || 0;
-  const payerIsA = paidBy === appState.config.userA;
+  const payerIsA = payerKey(paidBy) === 'A';
   const roundCent = v => Math.round(v * 100) / 100;
   const split = parseSplitMethod(splitMethod) || { kind: '50_50' };
 
@@ -61,8 +56,8 @@ function getSplitShortLabel(splitMethod, paidBy) {
   const split = parseSplitMethod(splitMethod);
   if (!split) return 'Individuell';
   if (split.kind === '50_50') return '50 / 50';
-  if (split.kind === '100_USER_A') return `Alles ${paidBy}`;
-  if (split.kind === '100_USER_B') return `Alles ${otherUser(paidBy)}`;
+  if (split.kind === '100_USER_A') return `Alles ${userName(payerKey(paidBy) || paidBy)}`;
+  if (split.kind === '100_USER_B') return `Alles ${userName(otherKey(paidBy))}`;
   return `${split.a} : ${split.b}`;
 }
 
@@ -114,8 +109,8 @@ function renderSplitEditor(editor) {
   const payer = editor.payer.value || appState.config.activeUser;
   const labels = {
     '50_50': 'Halbe-Halbe',
-    '100_USER_A': `Alles ${payer}`,
-    '100_USER_B': `Alles ${otherUser(payer)}`,
+    '100_USER_A': `Alles ${userName(payer)}`,
+    '100_USER_B': `Alles ${userName(otherKey(payer))}`,
     CUSTOM: 'Nach Teilen…'
   };
   Array.from(editor.select.options).forEach(opt => {

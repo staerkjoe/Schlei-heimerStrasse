@@ -1,33 +1,23 @@
 
 function calculateBalanceLocally(transactions) {
-  const userA = appState.config.userA || 'Johannes';
-  const userB = appState.config.userB || 'David';
-
   let netBalance = 0; // > 0: userB schuldet userA; < 0: userA schuldet userB
 
   transactions.forEach(t => {
-    const amount = Number(t.amount) || 0;
+    const payer = payerKey(t.paidBy);
+    if (!payer) return;
     if (t.type === 'SETTLEMENT') {
-      if (t.paidBy === userB) {
-        netBalance -= amount;
-      } else if (t.paidBy === userA) {
-        netBalance += amount;
-      }
+      const amount = Number(t.amount) || 0;
+      netBalance += payer === 'A' ? amount : -amount;
     } else {
       const { shareA, shareB } = storedShares(t);
-
-      if (t.paidBy === userA) {
-        netBalance += shareB;
-      } else if (t.paidBy === userB) {
-        netBalance -= shareA;
-      }
+      netBalance += payer === 'A' ? shareB : -shareA;
     }
   });
 
   return {
     netAmount: Math.round(netBalance * 100) / 100,
-    userA: userA,
-    userB: userB
+    userA: appState.config.userA,
+    userB: appState.config.userB
   };
 }
 function renderSaldo() {
@@ -36,7 +26,7 @@ function renderSaldo() {
   const net = appState.balance.netAmount;
   const userA = appState.config.userA;
   const userB = appState.config.userB;
-  const activeUser = appState.config.activeUser;
+  const activeKey = appState.config.activeUser;
 
   const amountEl = document.getElementById('saldoAmount');
   const subtextEl = document.getElementById('saldoSubtext');
@@ -54,7 +44,7 @@ function renderSaldo() {
     badgeEl.textContent = 'Ausgeglichen';
     badgeEl.style.background = 'rgba(255, 255, 255, 0.1)';
     badgeEl.style.color = '#fff';
-  } else if (activeUser === userA) {
+  } else if (activeKey === 'A') {
     if (net > 0) {
       amountEl.textContent = `+${formatEuro(net)}`;
       amountEl.className = 'saldo-amount saldo-positive';
@@ -98,7 +88,7 @@ function renderSaldo() {
     if (t.type !== 'SETTLEMENT') {
       const { shareA, shareB } = storedShares(t);
       monthlyTotal += Number(t.amount) || 0;
-      myShareTotal += activeUser === userA ? shareA : shareB;
+      myShareTotal += activeKey === 'A' ? shareA : shareB;
     }
   });
 
@@ -142,7 +132,7 @@ function renderTransactions() {
             <div class="txn-meta">
               <span>${dateFormatted}</span>
               <span>•</span>
-              <span class="txn-tag">${escapeHtml(t.paidBy)}</span>
+              <span class="txn-tag">${escapeHtml(userName(t.paidBy))}</span>
             </div>
           </div>
         </div>
@@ -157,8 +147,6 @@ function renderTransactions() {
 
 function openSettleModal() {
   const modal = document.getElementById('settleModal');
-  const userA = appState.config.userA;
-  const userB = appState.config.userB;
   const net = appState.balance.netAmount;
 
   const descEl = document.getElementById('settleDescription');
@@ -167,14 +155,8 @@ function openSettleModal() {
   const payerSelect = document.getElementById('settlePayer');
 
   // Wer schuldet wem?
-  let debtor = userB;
-  let creditor = userA;
-  let absAmount = Math.abs(net);
-
-  if (net < 0) {
-    debtor = userA;
-    creditor = userB;
-  }
+  const debtor = net < 0 ? 'A' : 'B';
+  const absAmount = Math.abs(net);
 
   if (absAmount < 0.01) {
     descEl.textContent = 'Ihr seid quitt! Freie Ausgleichszahlung buchen:';
@@ -182,7 +164,7 @@ function openSettleModal() {
     amountInput.value = '10.00';
     payerSelect.value = appState.config.activeUser;
   } else {
-    descEl.textContent = `${debtor} gleicht offene Schulden an ${creditor} aus:`;
+    descEl.textContent = `${userName(debtor)} gleicht offene Schulden an ${userName(otherKey(debtor))} aus:`;
     amountDisp.textContent = formatEuro(absAmount);
     amountInput.value = absAmount.toFixed(2);
     payerSelect.value = debtor;
@@ -244,7 +226,7 @@ function openDetailModal(txnId) {
   body.innerHTML = `
     <div style="background: var(--bg-surface-elevated); border-radius: var(--radius-md); padding: 16px; margin-bottom: 16px;">
       <div style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">${escapeHtml(txn.description)}</div>
-      <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">${formatDatePretty(txn.date)} • Gezahlt von <strong>${escapeHtml(txn.paidBy)}</strong></div>
+      <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">${formatDatePretty(txn.date)} • Gezahlt von <strong>${escapeHtml(userName(txn.paidBy))}</strong></div>
       
       <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--border-subtle); padding-top: 10px;">
         <span style="font-size: 14px; color: var(--text-muted);">Gesamtbetrag</span>

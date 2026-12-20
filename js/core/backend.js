@@ -70,7 +70,7 @@ async function sendQueuedOps() {
         saveQueue(queue);
       }
       const res = op.type === 'create'
-        ? await callBackend('saveTransaction', { transaction: op.txn, items: op.items })
+        ? await callBackend('saveTransaction', { transaction: withPayerKey(op.txn), items: op.items.map(withPayerKey) })
         : await callBackend('deleteTransaction', { id: op.id });
       if (!res || !res.success) throw new Error((res && res.error) || 'Serverfehler beim Speichern');
     } catch (e) {
@@ -116,8 +116,8 @@ function mergePending(serverTransactions, serverItems) {
 
 function applyServerData(res) {
   const merged = mergePending(res.transactions || [], res.items || []);
-  appState.transactions = merged.transactions;
-  appState.items = merged.items;
+  appState.transactions = merged.transactions.map(withPayerKey);
+  appState.items = merged.items.map(withPayerKey);
   appState.balance = calculateBalanceLocally(appState.transactions);
 }
 

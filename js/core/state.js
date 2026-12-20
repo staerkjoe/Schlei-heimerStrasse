@@ -10,7 +10,8 @@ const DEFAULT_CONFIG = {
   secretToken: '',
   userA: 'Johannes',
   userB: 'David',
-  activeUser: 'Johannes',
+  activeUser: 'A',
+  formerNames: { A: [], B: [] },
   isDemo: true // Standardmäßig Demo, bis echte Apps Script URL konfiguriert ist
 };
 
@@ -24,7 +25,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(0),
       description: 'Rewe City Schwabing',
       category: 'Lebensmittel',
-      paidBy: 'Johannes',
+      paidBy: 'A',
       amount: 42.60,
       splitMethod: '50_50',
       shareA: 21.30,
@@ -37,7 +38,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-2),
       description: 'dm Drogeriemarkt',
       category: 'Haushalt/Drogerie',
-      paidBy: 'David',
+      paidBy: 'B',
       amount: 15.90,
       splitMethod: '50_50',
       shareA: 7.95,
@@ -50,7 +51,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-5),
       description: 'Takumi Ramen Bar',
       category: 'Restaurant/Café',
-      paidBy: 'Johannes',
+      paidBy: 'A',
       amount: 38.00,
       splitMethod: '50_50',
       shareA: 19.00,
@@ -63,7 +64,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-10),
       description: 'Schuldenausgleich via PayPal',
       category: 'Ausgleich',
-      paidBy: 'David',
+      paidBy: 'B',
       amount: 25.00,
       splitMethod: 'SETTLEMENT',
       shareA: 0,
@@ -76,7 +77,7 @@ const MOCK_DATA = {
       date: getRelativeDateStr(-14),
       description: 'Edeka Schleißheimer Str.',
       category: 'Lebensmittel',
-      paidBy: 'Johannes',
+      paidBy: 'A',
       amount: 54.30,
       splitMethod: '50_50',
       shareA: 27.15,
@@ -95,7 +96,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Öl & Essig',
       date: getRelativeDateStr(0),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'Rewe City Schwabing'
     },
     {
@@ -107,7 +108,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Lebensmittel', // Frischeware -> wird in Pantry gefiltert!
       date: getRelativeDateStr(0),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'Rewe City Schwabing'
     },
     {
@@ -119,7 +120,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Haushalt',
       date: getRelativeDateStr(-2),
-      paidBy: 'David',
+      paidBy: 'B',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -131,7 +132,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Putzmittel',
       date: getRelativeDateStr(-2),
-      paidBy: 'David',
+      paidBy: 'B',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -143,7 +144,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Haushalt',
       date: getRelativeDateStr(-2),
-      paidBy: 'David',
+      paidBy: 'B',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -155,7 +156,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Öl & Essig',
       date: getRelativeDateStr(-14),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'Edeka Schleißheimer Str.'
     },
     {
@@ -167,7 +168,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Gewürze',
       date: getRelativeDateStr(-14),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'Edeka Schleißheimer Str.'
     },
     {
@@ -179,7 +180,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Kondimente',
       date: getRelativeDateStr(-20),
-      paidBy: 'David',
+      paidBy: 'B',
       store: 'Rewe City Schwabing'
     },
     {
@@ -191,7 +192,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Haushalt',
       date: getRelativeDateStr(-25),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'dm Drogeriemarkt'
     },
     {
@@ -203,7 +204,7 @@ const MOCK_DATA = {
       assignedTo: 'GEMEINSAM',
       category: 'Küchenutensilien',
       date: getRelativeDateStr(-40),
-      paidBy: 'Johannes',
+      paidBy: 'A',
       store: 'IKEA München'
     }
   ]
@@ -230,12 +231,49 @@ function loadConfig() {
   const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
   if (saved) {
     try {
-      return { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+      const config = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+      config.activeUser = payerKey(config.activeUser, config) || 'A';
+      return config;
     } catch (e) {
       console.warn('Fehler beim Laden der Konfiguration:', e);
     }
   }
   return { ...DEFAULT_CONFIG };
+}
+
+function payerKey(value, config = appState.config) {
+  if (value === 'A' || value === 'B') return value;
+  if (value === config.userA) return 'A';
+  if (value === config.userB) return 'B';
+  const former = config.formerNames || {};
+  if ((former.A || []).includes(value)) return 'A';
+  if ((former.B || []).includes(value)) return 'B';
+  return null;
+}
+
+function userName(key) {
+  if (key === 'A') return appState.config.userA;
+  if (key === 'B') return appState.config.userB;
+  return key;
+}
+
+function otherKey(key) {
+  return payerKey(key) === 'A' ? 'B' : 'A';
+}
+
+function withPayerKey(record) {
+  const key = payerKey(record.paidBy);
+  return key && key !== record.paidBy ? { ...record, paidBy: key } : record;
+}
+
+function renamedUsers(userA, userB, config = appState.config) {
+  const former = { A: [...((config.formerNames || {}).A || [])], B: [...((config.formerNames || {}).B || [])] };
+  const remember = (key, oldName, newName) => {
+    if (oldName && oldName !== newName && !former[key].includes(oldName)) former[key].push(oldName);
+  };
+  remember('A', config.userA, userA);
+  remember('B', config.userB, userB);
+  return { userA, userB, formerNames: former };
 }
 
 function saveConfig(newConfig) {
@@ -248,9 +286,9 @@ function loadCachedOrInitialData() {
   if (cached) {
     try {
       const data = JSON.parse(cached);
-      appState.transactions = data.transactions || [];
-      appState.items = data.items || [];
-      appState.balance = data.balance || calculateBalanceLocally(appState.transactions);
+      appState.transactions = (data.transactions || []).map(withPayerKey);
+      appState.items = (data.items || []).map(withPayerKey);
+      appState.balance = calculateBalanceLocally(appState.transactions);
       return;
     } catch (e) {
       console.warn('Cache ungültig:', e);
